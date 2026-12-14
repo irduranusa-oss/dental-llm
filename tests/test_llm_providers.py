@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from unittest.mock import patch, Mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,35 @@ def _fail_named(provider: str, reason: str, retryable: bool = True):
         raise FailoverError(provider, reason, retryable=retryable)
 
     return _fn
+
+
+class OpenAIModelCompatibilityTests(unittest.TestCase):
+    def request(self, model):
+        response = Mock(ok=True)
+        response.json.return_value = {"choices": [{"message": {"content": "Respuesta de prueba"}}]}
+        with patch("server.llm_providers._HTTP.post", return_value=response) as post:
+            result = generate_with_provider("openai", "sys", "consulta", config=_cfg(openai_model=model, max_output_tokens=256, temperature=0.2))
+        self.assertEqual(result, "Respuesta de prueba")
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[0], "https://api.openai.com/v1/chat/completions")
+        return post.call_args.kwargs["json"]
+
+    def test_luna_uses_supported_parameters(self):
+        body = self.request("gpt-6-luna")
+        self.assertEqual(body["model"], "gpt-6-luna")
+        self.assertEqual(body["reasoning_effort"], "none")
+        self.assertEqual(body["max_completion_tokens"], 256)
+        self.assertNotIn("max_tokens", body)
+        self.assertNotIn("temperature", body)
+        self.assertEqual(body["messages"], [{"role": "system", "content": "sys"}, {"role": "user", "content": "consulta"}])
+
+    def test_legacy_model_remains_compatible(self):
+        body = self.request("gpt-4o-mini")
+        self.assertEqual(body["model"], "gpt-4o-mini")
+        self.assertEqual(body["max_tokens"], 256)
+        self.assertEqual(body["temperature"], 0.2)
+        self.assertNotIn("max_completion_tokens", body)
+        self.assertNotIn("reasoning_effort", body)
 
 
 class ClassifyTests(unittest.TestCase):

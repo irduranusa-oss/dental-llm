@@ -375,9 +375,15 @@ def _call_openai_chat(system_prompt: str, user_prompt: str, config: LLMConfig) -
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-        "temperature": config.temperature,
-        "max_tokens": config.max_output_tokens,
     }
+    # GPT-6 Luna uses the modern completion budget. Disable reasoning for
+    # low-latency conversational replies; keep legacy requests unchanged.
+    if body["model"] == "gpt-6-luna":
+        body["max_completion_tokens"] = config.max_output_tokens
+        body["reasoning_effort"] = "none"
+    else:
+        body["temperature"] = config.temperature
+        body["max_tokens"] = config.max_output_tokens
     try:
         resp = _HTTP.post(OPENAI_URL, headers=headers, json=body, timeout=config.timeout_seconds)
     except Exception as exc:
