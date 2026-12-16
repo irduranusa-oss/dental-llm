@@ -224,6 +224,22 @@ def build_operational_fallback(question: str, fact_packet: dict, lang: str = "es
             else:
                 lines.append(f"{category}: {_clean(payload)}")
 
+    # The authenticated endpoint has validated each reference before fallback.
+    # Describe evidence available in this packet, never claim live memory health.
+    training = categories.get("training")
+    memory = training.get("memory_context") if isinstance(training, dict) else None
+    if isinstance(memory, dict) and isinstance(memory.get("layers"), dict):
+        lines.append("Memory evidence in this packet:" if lang == "en" else "Evidencia de memorias en este paquete:")
+        for role, label in (("episodic", "Episodica"), ("semantic", "Semantica"),
+                            ("procedural", "Procedimental"), ("operational", "Operativa")):
+            layer = memory["layers"].get(role, {})
+            refs = layer.get("references", []) if isinstance(layer, dict) else []
+            established = isinstance(refs, list) and bool(refs) and layer.get("status") == "packet_evidence_present"
+            status = ", ".join(str(ref) for ref in refs) if established else (
+                "not established" if lang == "en" else "no establecida")
+            lines.append(f"- {role if lang == 'en' else label}: {status}")
+        lines.append("Model generation unavailable; references do not certify live memory health."
+                     if lang == "en" else "Generacion neuronal no disponible; las referencias no certifican la salud de las memorias.")
     sources = fact_packet.get("sources") if isinstance(fact_packet.get("sources"), list) else []
     if sources:
         if lang == "en":

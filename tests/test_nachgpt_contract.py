@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 import unittest
@@ -49,7 +50,7 @@ class NachGPTContractTests(unittest.TestCase):
             "sources": ["canonical_case", "r2_head"],
         }
         ctx = build_nachgpt_fact_context(p, packet)
-        self.assertIn('"scope": "OWN_CASE"', ctx)
+        self.assertEqual(json.loads(ctx)["fact_packet"]["scope"], "OWN_CASE")
         self.assertTrue(build_role_aware_greeting(p, "es").startswith("Hola, Carlos. A la orden."))
 
     def test_doctor_honorific_keeps_first_name(self):

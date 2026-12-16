@@ -125,3 +125,78 @@ def test_missing_or_extra_memory_role_is_rejected():
 def test_memory_context_denied_outside_owner_training_scope(role, caps, error):
     with pytest.raises(NachGPTContractError, match=error):
         validate_fact_packet(principal(role, caps), packet(memory(**FULL)))
+
+def _memory_endpoint(monkeypatch, doc, max_chars, fake_provider):
+    import asyncio
+    from types import SimpleNamespace
+    from server import main as svc
+    from server.llm_providers import LLMConfig
+
+    monkeypatch.setenv("NACHGPT_GATEWAY_TOKEN", "synthetic-test-token")
+    monkeypatch.setattr(svc, "load_config", lambda: LLMConfig(
+        primary="openai", secondary="", tertiary="", openai_api_key="synthetic",
+        max_input_chars=max_chars))
+    monkeypatch.setattr(svc, "generate_with_failover", fake_provider)
+    body = svc.NachGPTChatIn(
+        pregunta="Consulta tus memorias sobre NACHGPT", idioma="es",
+        principal=principal(), fact_packet=doc)
+    request = SimpleNamespace(headers={"X-NACHGPT-Gateway-Token": "synthetic-test-token"})
+    return asyncio.run(svc.nachgpt_chat_endpoint(body, request))
+
+
+def test_all_memory_evidence_reaches_real_provider_boundary(monkeypatch):
+    import json
+    from server.llm_providers import ProviderCallResult
+    from server import main as svc
+
+    captured = []
+    def provider(system_prompt, user_prompt, config):
+        captured.append(system_prompt)
+        assert len(system_prompt) <= config.max_input_chars
+        assert system_prompt.count("NACHGPT_OPERATIONAL_MODE.") == 1
+        raw = system_prompt.split("VERIFIED_NACHGPT_FACT_PACKET:", 1)[1].lstrip()
+        decoded, _ = json.JSONDecoder().raw_decode(raw)
+        assert decoded["fact_packet"]["categories"]["training"]["memory_context"] == memory(**FULL)
+        assert decoded["fact_packet"]["categories"]["training"]["results"]["summary"] == "SIM-RESULT"
+        assert decoded["fact_packet"]["categories"]["production"]["pending"] == 1
+        assert decoded["fact_packet"]["categories"]["training"]["results"]["long_document"] == "X" * 7000
+        return ProviderCallResult(text="Se verificaron las referencias de las cuatro memorias.", provider="openai")
+
+    monkeypatch.setattr(svc, "detect_lang", lambda _: "es")
+    doc = packet(memory(**FULL))
+    doc["categories"]["training"]["results"]["long_document"] = "X" * 7000
+    response = _memory_endpoint(monkeypatch, doc, 16000, provider)
+    assert len(captured) == 1
+    assert response["verified_fact_packet"] is True
+    assert "referencias de las cuatro memorias" in response["respuesta"]
+
+
+def test_oversized_packet_uses_original_evidence_not_truncated_model(monkeypatch):
+    calls = []
+    def provider(*args, **kwargs):
+        calls.append(True)
+        raise AssertionError("truncated evidence must not reach provider")
+    doc = packet(memory(**FULL))
+    doc["categories"]["training"]["results"]["long_document"] = "S" * 20000
+    response = _memory_endpoint(monkeypatch, doc, 16000, provider)
+    assert not calls
+    assert response["verified_fact_packet"] is True
+    assert "Semantica: training.results" in response["respuesta"]
+    assert "Operativa: production, inventory" in response["respuesta"]
+    assert "Generacion neuronal no disponible" in response["respuesta"]
+
+
+def test_unavailable_provider_does_not_claim_missing_memories(monkeypatch):
+    from server import main as svc
+    from server.llm_providers import LLMConfig
+    import asyncio
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("NACHGPT_GATEWAY_TOKEN", "synthetic-test-token")
+    monkeypatch.setattr(svc, "load_config", lambda: LLMConfig())
+    body = svc.NachGPTChatIn(pregunta="Consulta tus memorias sobre NACHGPT", idioma="es",
+                            principal=principal(), fact_packet=packet(memory()))
+    result = asyncio.run(svc.nachgpt_chat_endpoint(body, SimpleNamespace(
+        headers={"X-NACHGPT-Gateway-Token": "synthetic-test-token"})))
+    assert "Semantica: no establecida" in result["respuesta"]
+    assert "Generacion neuronal no disponible" in result["respuesta"]
