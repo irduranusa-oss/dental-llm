@@ -503,7 +503,7 @@ def build_nachgpt_fact_context(principal: dict, fact_packet: dict) -> str:
         },
         "fact_packet": packet,
     }
-    return json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def tlantepahtic_author_voice_rules() -> str:
