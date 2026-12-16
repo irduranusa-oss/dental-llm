@@ -45,4 +45,6 @@ jobs:
             tests/test_nachgpt_contract.py \
             tests/test_nachgpt_milling_contract.py \
             tests/test_nachgpt_processor_run_contract.py \
-            tests/test_nachgpt_history_privacy.py
+            tests/test_nachgpt_history_privacy.py \
+            tests/test_nachgpt_personality_contract.py \
+            tests/test_tlantepahtic_author_voice.py
