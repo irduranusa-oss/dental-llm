@@ -43,6 +43,7 @@ jobs:
             tests/test_nachgpt_role_answer_matrix.py \
             tests/test_nachgpt_purchase_evidence_contract.py \
             tests/test_nachgpt_contract.py \
+            tests/test_nachgpt_memory_evidence_matrix.py \
             tests/test_nachgpt_milling_contract.py \
             tests/test_nachgpt_processor_run_contract.py \
             tests/test_nachgpt_history_privacy.py \
