@@ -127,6 +127,22 @@ class FailoverTests(unittest.TestCase):
         reset_runtime_status()
         reset_provider_cooldowns()
 
+    def test_allow_clip_false_keeps_full_verified_prompt(self):
+        seen = {}
+
+        def capture(system_prompt, user_prompt, config):
+            seen["sys"] = system_prompt
+            return "ok"
+
+        long_sys = "VERIFIED_NACHGPT_FACT_PACKET:\n" + ("x" * 400)
+        cfg = _cfg(max_input_chars=80)
+        impls = {"gemini": capture, "openrouter": _ok("no"), "openai": _ok("no")}
+        generate_with_failover(long_sys, "q", config=cfg, impls=impls, allow_clip=False)
+        self.assertEqual(seen["sys"], long_sys)
+        generate_with_failover(long_sys, "q", config=cfg, impls=impls, allow_clip=True)
+        self.assertNotEqual(seen["sys"], long_sys)
+        self.assertIn("[truncated]", seen["sys"])
+
     def test_primary_success(self):
         impls = {
             "gemini": _ok("gemini-answer"),
