@@ -5,6 +5,8 @@ on:
     paths:
       - "server/**"
       - "tests/**"
+      - "eval/**"
+      - "sql/**"
       - "requirements.txt"
       - ".github/workflows/nachgpt-role-evidence.yml"
   push:
@@ -12,6 +14,8 @@ on:
     paths:
       - "server/**"
       - "tests/**"
+      - "eval/**"
+      - "sql/**"
       - "requirements.txt"
       - ".github/workflows/nachgpt-role-evidence.yml"
 
