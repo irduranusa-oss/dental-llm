@@ -19,6 +19,7 @@ TRACKED_MODULES = (
     "server/token_budget.py",
     "server/system_manifest.py",
     "server/memory_retrieval.py",
+    "server/neural_embeddings.py",
     "server/tlantepahtic_transformer.py",
     "server/neural_engine.py",
     "server/provider_independence.py",
@@ -59,6 +60,7 @@ def build_manifest() -> dict:
             "hybrid_retrieval": {
                 "status": "interface_present",
                 "live_index": "not_established",
+                "neural_encoder": "verified_artifact_loader_present_not_activated",
                 "additional_reads": False,
                 "openai_embeddings": "forbidden",
             },

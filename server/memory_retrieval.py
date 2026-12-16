@@ -7,14 +7,16 @@ Does not call OpenAI. pgvector is an inert adapter until explicitly enabled.
 from __future__ import annotations
 
 import math
+import hashlib
 import re
 from collections import Counter
 from typing import Callable, Sequence
 
 from server.tlantepahtic_transformer import TlantepahticMemoryTransformer
+from server.nachgpt_contract import validate_fact_packet
 
 MEMORY_ROLES = ("semantic", "procedural", "episodic", "operational")
-_TOKEN = re.compile(r"[a-z0-9]+", re.I)
+_TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 
 
 def tokenize(text: str) -> list[str]:
@@ -34,8 +36,9 @@ class HashedNgramEncoder:
             tokens = tokenize(text)
             grams = tokens + ["_".join(tokens[i:i + 2]) for i in range(max(0, len(tokens) - 1))]
             for gram in grams:
-                h = abs(hash(gram)) % self.dim
-                sign = 1.0 if abs(hash(gram + "#")) % 2 == 0 else -1.0
+                digest = hashlib.blake2b(gram.encode("utf-8"), digest_size=8).digest()
+                h = int.from_bytes(digest[:4], "little") % self.dim
+                sign = 1.0 if digest[4] % 2 == 0 else -1.0
                 vec[h] += sign
             norm = math.sqrt(sum(v * v for v in vec)) or 1.0
             out.append([v / norm for v in vec])
@@ -93,6 +96,10 @@ def packet_documents(fact_packet: dict) -> list[dict]:
     docs = []
 
     def add(role: str, path: str, text: str, extra: dict | None = None):
+        ref = path.split("[", 1)[0]
+        layer = layers.get(role) or {}
+        if layer.get("status") != "packet_evidence_present" or ref not in (layer.get("references") or []):
+            return
         blob = extra or {}
         docs.append({
             "role": role,
@@ -127,7 +134,12 @@ def packet_documents(fact_packet: dict) -> list[dict]:
     return docs
 
 
-def hybrid_retrieve(query: str, fact_packet: dict, *, transformer: TlantepahticMemoryTransformer | None = None, top_k: int = 8) -> dict:
+def hybrid_retrieve(query: str, fact_packet: dict, *, transformer: TlantepahticMemoryTransformer | None = None, top_k: int = 8, encoder=None, principal=None) -> dict:
+    # Learned inference must pass the authenticated packet contract first.
+    if encoder is not None:
+        if principal is None:
+            raise ValueError("authenticated_principal_required")
+        fact_packet = validate_fact_packet(principal, fact_packet)
     docs = packet_documents(fact_packet)
     if not docs:
         return {
@@ -142,10 +154,19 @@ def hybrid_retrieve(query: str, fact_packet: dict, *, transformer: TlantepahticM
         }
     texts = [d["text"] for d in docs]
     lexical = BM25Index(texts).scores(query)
-    dense = HashedNgramEncoder().encode([query] + texts)
-    qv, dv = dense[0], dense[1:]
+    if encoder is None:
+        dense = HashedNgramEncoder().encode([query] + texts)
+        qv, dv = dense[0], dense[1:]
+        encoder_name, neural = HashedNgramEncoder.name, False
+    else:
+        qv, dv = encoder.encode_queries([query])[0], encoder.encode_documents(texts)
+        if len(dv) != len(texts) or any(len(row) != encoder.dim for row in [qv] + dv):
+            raise ValueError("invalid_embedding_dimensions")
+        if not all(math.isfinite(v) for row in [qv] + dv for v in row):
+            raise ValueError("invalid_embedding_values")
+        encoder_name, neural = encoder.name, bool(encoder.neural)
     vector_scores = [sum(a * b for a, b in zip(qv, row)) for row in dv]
-    fused = rrf([_order(lexical), _order(vector_scores)])
+    fused = rrf([[i for i in _order(lexical) if lexical[i] > 0], _order(vector_scores)])
     order = _order(fused)
     rerank_status = "weights_unavailable"
     if transformer is not None and transformer.weights is not None:
@@ -166,7 +187,8 @@ def hybrid_retrieve(query: str, fact_packet: dict, *, transformer: TlantepahticM
         "additional_reads": False,
         "provider_called": False,
         "openai_embeddings": False,
-        "encoder": HashedNgramEncoder.name,
+        "encoder": encoder_name,
+        "neural_embeddings": neural,
         "rerank": rerank_status,
         "count": len(selected),
         "results": selected,
