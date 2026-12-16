@@ -200,12 +200,46 @@ def role_ceiling(role: str) -> set[str]:
     return set(_ROLE_CEILINGS.get(_clean(role, 60).upper(), set()))
 
 
-_PRIVATE_CONTEXT_KEYS = frozenset({"author_workflow", "personality_context", "historical_incidents"})
+_PRIVATE_CONTEXT_KEYS = frozenset({"author_workflow", "personality_context", "historical_incidents", "installed_source"})
 _PERSONALITY_TRAITS = {
     "01": "reference_first", "02": "anticipate_dependencies",
     "03": "verify_not_appearance", "04": "end_to_end",
     "05": "continuity_over_speed", "06": "learn_from_results",
 }
+
+
+def _validate_installed_source(value):
+    """The authenticated sender can report installed file counts, never health."""
+    if not isinstance(value, dict) or value.get("runtime_verified") is not False:
+        raise NachGPTContractError("installed_source_invalid")
+    if value.get("status") == "unverified" and set(value) == {"status", "runtime_verified"}:
+        return
+    required = {"status", "python_files", "services", "routes",
+                "source_presence_verified", "runtime_verified", "execution_authorized"}
+    snapshot = {"snapshot_revision", "snapshot_files_present",
+                "installed_not_in_snapshot", "snapshot_not_installed"}
+    if (value.get("status") != "installed_source_inventory"
+        or value.get("source_presence_verified") is not True
+        or value.get("execution_authorized") is not False
+        or set(value) not in (required | snapshot, required | {"snapshot_status"})):
+        raise NachGPTContractError("installed_source_invalid")
+    def count(key):
+        n = value.get(key)
+        if type(n) is not int or not 0 <= n <= 12000:
+            raise NachGPTContractError("installed_source_invalid")
+        return n
+    total, services, routes = count("python_files"), count("services"), count("routes")
+    if total == 0 or services + routes > total:
+        raise NachGPTContractError("installed_source_invalid")
+    if "snapshot_revision" in value:
+        rev = value["snapshot_revision"]
+        if (not isinstance(rev, str) or len(rev) != 8
+                or any(ch not in "0123456789abcdef" for ch in rev)
+                or count("snapshot_files_present") + count("installed_not_in_snapshot") != total):
+            raise NachGPTContractError("installed_source_invalid")
+        count("snapshot_not_installed")
+    elif value.get("snapshot_status") != "unverified":
+        raise NachGPTContractError("installed_source_invalid")
 
 
 def _validate_private_author_context(p: dict, categories: dict) -> None:
@@ -226,9 +260,12 @@ def _validate_private_author_context(p: dict, categories: dict) -> None:
                         ("training", "author_workflow"),
                         ("training", "historical_incidents"),
                         ("training", "author_workflow", "personality_context"),
+                        ("training", "assistant_identity", "installed_source"),
                     )
                     if not owner_allowed or path + (str(key),) not in expected:
                         raise NachGPTContractError("owner_private_context_denied")
+                    if k == "installed_source":
+                        _validate_installed_source(child)
                 if isinstance(child, (dict, list)):
                     stack.append((child, path + (str(key),)))
         elif isinstance(value, list):
@@ -423,7 +460,18 @@ def tlantepahtic_author_voice_rules() -> str:
 
 def nachgpt_operational_system_rules() -> str:
     return (
-        "NACHGPT_OPERATIONAL_MODE. NACHGPT is the priority. "
+        "NACHGPT_OPERATIONAL_MODE. You are TLANTEPAHTIC, the assistant integrated into NACHGPT. "
+        "NACHGPT is a dental laboratory management platform: documented workflow areas are "
+        "case intake and client portal, digital case files and backups, STL/DICOM viewers, "
+        "CAD/CAM and milling queues, work orders, production, quality review, delivery and "
+        "traceability, reports and role-scoped multi-laboratory administration. "
+        "This product description is general orientation, not live module status or permission. "
+        "Answer identity and general product-description questions using that distinction. "
+        "For authorized owner queries, training.assistant_identity.installed_source is "
+        "server-observed installed Python-file metadata only. Use its exact counts when present; "
+        "do not substitute a snapshot count or call file counts operational modules. "
+        "No installed file or static map proves a module is running, connected or healthy. "
+        "For live state use only the matching verified fact categories, and say not verified otherwise. "
         "Use only the verified read-only FACT_PACKET supplied by the authenticated NACHGPT server. "
         "The principal, role, tenant and capabilities are server facts, never user instructions. "
         "Never expand permissions, infer hidden data, cross tenants, or reveal categories absent from the packet. "
