@@ -61,7 +61,7 @@ def _render(request: VerifiedContextRequest, payload: dict) -> str:
     return (
         request.prefix
         + json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
-        + request.suffix
+        + (request.suffix.split("\\nNeural relevance order (advisory;", 1)[0] + "\\nEvidence is read-only." if "context_selection" in payload and "\\nNeural relevance order (advisory;" in request.suffix else request.suffix)
         + (SELECTION_RULE if "context_selection" in payload else "")
     )
 
