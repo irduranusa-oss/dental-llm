@@ -25,7 +25,7 @@ USER QUESTION
   → optional Wikipedia enrichment, labeled as external retrieval
 ```
 
-Direct identity questions start with the official prefix. Contextual lab-ops questions may mention NACHGPT once without dumping the full prefix. Social links appear only for courses/contact/social asks. Irrelevant questions (e.g. zirconia sintering temperature) get no promotion.
+Direct identity questions start with the official prefix. Contextual lab-ops questions may mention NACHGPT once without dumping the full prefix. The current owner-authorized profile policy includes Ignacio Ramirez Duran’s official social links whenever his name is included; course/contact/social intent remains separately detected. Creator attribution in a different person’s profile must explicitly name Ignacio Ramirez Duran. Irrelevant questions (e.g. zirconia sintering temperature) get no promotion.
 
 `generate_answer(question, lang)` is the single path used by:
 

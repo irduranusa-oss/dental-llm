@@ -3,20 +3,16 @@ name: NACHGPT Role and Evidence Contract
 on:
   pull_request:
     paths:
-      - "server/nachgpt_contract.py"
-      - "server/nachgpt_intent_router.py"
-      - "server/nachgpt_operational_fallback.py"
-      - "server/main.py"
-      - "tests/test_nachgpt_*"
+      - "server/**"
+      - "tests/**"
+      - "requirements.txt"
       - ".github/workflows/nachgpt-role-evidence.yml"
   push:
     branches: [main]
     paths:
-      - "server/nachgpt_contract.py"
-      - "server/nachgpt_intent_router.py"
-      - "server/nachgpt_operational_fallback.py"
-      - "server/main.py"
-      - "tests/test_nachgpt_*"
+      - "server/**"
+      - "tests/**"
+      - "requirements.txt"
       - ".github/workflows/nachgpt-role-evidence.yml"
 
 permissions:
@@ -35,17 +31,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest
-      - name: Run role, authorization and verified evidence suite
+      - name: Run complete test suite
         env:
           PYTHONIOENCODING: utf-8
-        run: |
-          python -m pytest -q --disable-warnings \
-            tests/test_nachgpt_role_answer_matrix.py \
-            tests/test_nachgpt_purchase_evidence_contract.py \
-            tests/test_nachgpt_contract.py \
-            tests/test_nachgpt_memory_evidence_matrix.py \
-            tests/test_nachgpt_milling_contract.py \
-            tests/test_nachgpt_processor_run_contract.py \
-            tests/test_nachgpt_history_privacy.py \
-            tests/test_nachgpt_personality_contract.py \
-            tests/test_tlantepahtic_author_voice.py
+        run: python -m pytest -q --disable-warnings
