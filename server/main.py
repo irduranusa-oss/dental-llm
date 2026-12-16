@@ -268,12 +268,10 @@ def _model_error(lang_hint: Optional[str] = None) -> str:
 
 
 def _generate(system_prompt: str, user_prompt: str, cfg, *, allow_clip: bool = True):
-    try:
-        return generate_with_failover(
-            system_prompt, user_prompt, config=cfg, allow_clip=allow_clip
-        )
-    except TypeError:
-        return generate_with_failover(system_prompt, user_prompt, config=cfg)
+    # Never retry through the default clipping path if the adapter fails.
+    return generate_with_failover(
+        system_prompt, user_prompt, config=cfg, allow_clip=allow_clip
+    )
 
 
 def call_openai(
@@ -588,14 +586,23 @@ def health_llm():
     return public_llm_status()
 
 
+def _require_system_gateway(request: Request) -> None:
+    expected = (os.getenv("NACHGPT_GATEWAY_TOKEN") or "").strip()
+    supplied = (request.headers.get("X-NACHGPT-Gateway-Token") or "").strip()
+    if not expected or not hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=403, detail="system_gateway_forbidden")
+
+
 @app.get("/system/self-knowledge")
-def system_self_knowledge():
+def system_self_knowledge(request: Request):
     """Verified installed-source facts only. Not live module health."""
+    _require_system_gateway(request)
     return build_manifest()
 
 
 @app.get("/system/neural-engine")
-def system_neural_engine():
+def system_neural_engine(request: Request):
+    _require_system_gateway(request)
     payload = OpenWeightEngine().public_status()
     payload["independence"] = independence_status()
     return payload

@@ -150,7 +150,8 @@ def test_all_memory_evidence_reaches_real_provider_boundary(monkeypatch):
     from server import main as svc
 
     captured = []
-    def provider(system_prompt, user_prompt, config):
+    def provider(system_prompt, user_prompt, config, allow_clip=True):
+        assert allow_clip is False
         captured.append(system_prompt)
         assert len(system_prompt) <= config.max_input_chars
         assert system_prompt.count("NACHGPT_OPERATIONAL_MODE.") == 1
@@ -199,4 +200,19 @@ def test_unavailable_provider_does_not_claim_missing_memories(monkeypatch):
     result = asyncio.run(svc.nachgpt_chat_endpoint(body, SimpleNamespace(
         headers={"X-NACHGPT-Gateway-Token": "synthetic-test-token"})))
     assert "Semantica: no establecida" in result["respuesta"]
+    assert "Generacion neuronal no disponible" in result["respuesta"]
+
+
+def test_verified_provider_typeerror_fails_closed_without_retry(monkeypatch):
+    calls = []
+
+    def provider(system_prompt, user_prompt, config, allow_clip=True):
+        calls.append(allow_clip)
+        if allow_clip:
+            raise AssertionError("authenticated evidence must not enter clipping path")
+        raise TypeError("synthetic adapter fault")
+
+    result = _memory_endpoint(monkeypatch, packet(memory(**FULL)), 16000, provider)
+    assert calls == [False]
+    assert result["verified_fact_packet"] is True
     assert "Generacion neuronal no disponible" in result["respuesta"]
