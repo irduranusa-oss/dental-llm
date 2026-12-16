@@ -170,8 +170,8 @@ def hybrid_retrieve(query: str, fact_packet: dict, *, transformer: TlantepahticM
     order = _order(fused)
     rerank_status = "weights_unavailable"
     if transformer is not None and transformer.weights is not None:
-        neural = transformer.query_key_scores(query, texts)
-        fused = rrf([order, _order(neural)])
+        attention_scores = transformer.query_key_scores(query, texts)
+        fused = rrf([order, _order(attention_scores)])
         order = _order(fused)
         rerank_status = "trained_qk_memory_attention_v1"
     selected = []

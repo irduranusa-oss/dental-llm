@@ -47,6 +47,8 @@ from server.nachgpt_verified_audit_answers import verified_audit_answer
 from server.token_budget import ContextBudgetError, TokenBudgetManager, VerifiedContextRequest
 from server.system_manifest import build_manifest
 from server.neural_engine import OpenWeightEngine
+from starlette.concurrency import run_in_threadpool
+from server.production_retrieval import rank_verified_packet, status as retrieval_status
 from server.provider_independence import independence_status
 
 # --- Wikipedia helper ---
@@ -605,6 +607,7 @@ def system_neural_engine(request: Request):
     _require_system_gateway(request)
     payload = OpenWeightEngine().public_status()
     payload["independence"] = independence_status()
+    payload["retrieval"] = retrieval_status()
     return payload
 
 @app.post("/chat")
@@ -672,6 +675,9 @@ async def nachgpt_chat_endpoint(body: NachGPTChatIn, request: Request):
     # call_openai already supplies the operational rules. Repeating them
     # consumes the input budget and can displace verified memory evidence.
     operational_context = "VERIFIED_NACHGPT_FACT_PACKET:\n" + fact_context
+    hint = await run_in_threadpool(rank_verified_packet, q, body.principal, body.fact_packet)
+    if hint and len(operational_context) + len(hint) + len(nachgpt_operational_system_rules()) + 32 <= load_config().max_input_chars:
+        operational_context += hint
     answer_text = generate_answer(
         q,
         lang,
