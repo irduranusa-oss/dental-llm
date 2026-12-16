@@ -8,6 +8,9 @@ on:
       - "eval/**"
       - "sql/**"
       - "requirements.txt"
+      - "requirements-embeddings.txt"
+      - "railway.toml"
+      - "nixpacks.toml"
       - ".github/workflows/nachgpt-role-evidence.yml"
   push:
     branches: [main]
@@ -17,6 +20,9 @@ on:
       - "eval/**"
       - "sql/**"
       - "requirements.txt"
+      - "requirements-embeddings.txt"
+      - "railway.toml"
+      - "nixpacks.toml"
       - ".github/workflows/nachgpt-role-evidence.yml"
 
 permissions:
@@ -39,3 +45,4 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python -m pytest -q --disable-warnings
+
