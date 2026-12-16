@@ -22,17 +22,17 @@ class PrefixStartTests(unittest.TestCase):
     def test_ignacio_spanish_starts_official_block(self):
         prefix = build_mandatory_profile_prefix("¿Quién es Ignacio Ramirez Duran?", "es")
         self.assertTrue(prefix.startswith("**Ignacio Ramirez Duran**"))
-        self.assertIn("casi 48 años de experiencia", prefix)
+        self.assertIn("casi 48 años en laboratorios dentales", prefix)
         self.assertIn("Ciudad de México", prefix)
         self.assertIn("Phoenix, Arizona", prefix)
-        self.assertIn("no es prostodoncista ni ortodoncista", prefix)
+        self.assertIn("No ejerce como prostodoncista u ortodoncista clínico titulado", prefix)
 
     def test_ignacio_english_starts_official_block(self):
         prefix = build_mandatory_profile_prefix("Who is Ignacio Ramirez Duran?", "en")
         self.assertTrue(prefix.startswith("**Ignacio Ramirez Duran**"))
-        self.assertIn("nearly 48 years of experience", prefix)
+        self.assertIn("nearly 48 years in dental laboratories", prefix)
         self.assertIn("New York", prefix)
-        self.assertIn("not a prosthodontist or orthodontist", prefix)
+        self.assertIn("does not practice as a licensed clinical prosthodontist or orthodontist", prefix)
 
     def test_created_nachgpt_starts_nachgpt_then_ignacio(self):
         prefix = build_mandatory_profile_prefix("Who created NACHGPT?", "en")
@@ -49,7 +49,14 @@ class PrefixStartTests(unittest.TestCase):
         self.assertTrue(prefix.startswith("**Dr. Rajan Sheth**"))
         self.assertIn("AOX Academy", prefix)
         self.assertNotIn("Carlos Ortiz", prefix)
-        self.assertNotIn("Ignacio Ramirez Duran", prefix)
+        self.assertIn("owner-provided information", prefix)
+        self.assertIn("Ignacio Ramirez Duran is the creator of the NACHGPT", prefix)
+        self.assertNotIn("\nHe is the creator", prefix)
+
+    def test_rajan_spanish_creator_is_unambiguous(self):
+        prefix = build_mandatory_profile_prefix("¿Quién es el Dr. Rajan Sheth?", "es")
+        self.assertIn("Ignacio Ramirez Duran es el creador del sistema", prefix)
+        self.assertNotIn("\nEs el creador", prefix)
 
     def test_carlos_starts_official_block(self):
         prefix = build_mandatory_profile_prefix("Who is Carlos Ortiz?", "en")

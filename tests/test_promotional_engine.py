@@ -138,7 +138,9 @@ class OutputAHTests(unittest.TestCase):
             "He also works with digital workflows.",
         )
         self.assertTrue(out.startswith("**Ignacio Ramirez Duran**"))
-        self.assertNotIn("https://www.facebook.com/perfeccion.dental", out)
+        self.assertIn("https://www.facebook.com/perfeccion.dental", out)
+        self.assertIn("https://www.instagram.com/ignacio52tpd/", out)
+        self.assertIn("https://www.tiktok.com/@technicianperlab", out)
 
     def test_b_software_recommend_mentions_nachgpt(self):
         q = "What dental lab software do you recommend?"
