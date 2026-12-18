@@ -216,3 +216,96 @@ def test_verified_provider_typeerror_fails_closed_without_retry(monkeypatch):
     assert calls == [False]
     assert result["verified_fact_packet"] is True
     assert "Generacion neuronal no disponible" in result["respuesta"]
+
+
+_OVERLAY_FIXTURE = {'schema': 'tlantepahtic-cognitive-memory-eight-v1',
+ 'roles': {'working': {'contract': 'durable_session_snapshot',
+                       'status': 'documented_not_verified',
+                       'stage_hooks': ['ingest', 'route']},
+           'semantic': {'contract': 'four_memory_semantic',
+                        'status': 'documented_not_verified',
+                        'stage_hooks': ['retrieve']},
+           'episodic': {'contract': 'four_memory_episodic',
+                        'status': 'documented_not_verified',
+                        'stage_hooks': ['retrieve', 'supervise', 'persist_candidate']},
+           'procedural': {'contract': 'four_memory_procedural',
+                          'status': 'documented_not_verified',
+                          'stage_hooks': ['authorize']},
+           'retrieval': {'contract': 'unified_search_delegate',
+                         'status': 'documented_not_verified',
+                         'stage_hooks': ['retrieve']},
+           'parametric': {'contract': 'checkpoint_registry_only',
+                          'status': 'documented_not_verified',
+                          'stage_hooks': ['persist_candidate']},
+           'prospective': {'contract': 'durable_intentions',
+                           'status': 'documented_not_verified',
+                           'stage_hooks': ['supervise', 'authorize']},
+           'operational': {'contract': 'four_memory_operational',
+                           'status': 'documented_not_verified',
+                           'stage_hooks': ['ingest', 'retrieve', 'supervise']}},
+ 'stages': [{'stage': 'ingest', 'roles': ['working', 'operational']},
+            {'stage': 'retrieve', 'roles': ['semantic', 'episodic', 'retrieval', 'operational']},
+            {'stage': 'route', 'roles': ['working']},
+            {'stage': 'supervise', 'roles': ['episodic', 'prospective', 'operational']},
+            {'stage': 'authorize', 'roles': ['procedural', 'prospective']},
+            {'stage': 'persist_candidate', 'roles': ['episodic', 'parametric']}],
+ 'four_contracts_preserved': ['episodic', 'semantic', 'procedural', 'operational'],
+ 'metadata_only': True,
+ 'runtime_memory_health_verified': False,
+ 'automatic_learning': False,
+ 'execution_authorized': False}
+
+
+def test_cognitive_overlay_sender_contract():
+    overlay = copy.deepcopy(_OVERLAY_FIXTURE)
+    mem = memory(**FULL)
+    for role in overlay["four_contracts_preserved"]:
+        overlay["roles"][role]["status"] = "packet_evidence_present"
+    overlay["roles"]["retrieval"]["status"] = "canonical_packet_evidence_available"
+    mem["cognitive_overlay"] = overlay
+    assert validate_fact_packet(principal(), packet(mem))["verified"] is True
+    for change in (
+        lambda o: o.__setitem__("automatic_learning", True),
+        lambda o: o["roles"]["working"].__setitem__("status", "packet_evidence_present"),
+        lambda o: o["roles"]["retrieval"].__setitem__("contract", "arbitrary new data"),
+        lambda o: o.__setitem__("execution_authorized", 0),
+    ):
+        bad = copy.deepcopy(mem)
+        change(bad["cognitive_overlay"])
+        with pytest.raises(NachGPTContractError, match="memory_context_invalid"):
+            validate_fact_packet(principal(), packet(bad))
+    doc = packet(mem)
+    doc["categories"]["inventory"]["cognitive_overlay"] = overlay
+    with pytest.raises(NachGPTContractError, match="owner_private_context_denied"):
+        validate_fact_packet(principal(), doc)
+
+def test_identity_overlay_and_memory_reach_language_provider(monkeypatch):
+    import json
+    from server.llm_providers import ProviderCallResult
+    from server import main as svc
+
+    mem = memory(**FULL)
+    mem["cognitive_overlay"] = copy.deepcopy(_OVERLAY_FIXTURE)
+    for role in mem["cognitive_overlay"]["four_contracts_preserved"]:
+        mem["cognitive_overlay"]["roles"][role]["status"] = "packet_evidence_present"
+    mem["cognitive_overlay"]["roles"]["retrieval"]["status"] = "canonical_packet_evidence_available"
+    doc = packet(mem)
+    doc["categories"]["training"]["assistant_identity"] = {
+        "cognitive_memory_overlay": copy.deepcopy(_OVERLAY_FIXTURE)
+    }
+    calls = []
+    def provider(system_prompt, user_prompt, config, allow_clip=True):
+        raw = system_prompt.split("VERIFIED_NACHGPT_FACT_PACKET:", 1)[1].lstrip()
+        fact, _ = json.JSONDecoder().raw_decode(raw)
+        training = fact["fact_packet"]["categories"]["training"]
+        assert training["memory_context"] == mem
+        assert training["assistant_identity"]["cognitive_memory_overlay"] == _OVERLAY_FIXTURE
+        assert "cognitive coordinator" in system_prompt
+        calls.append(True)
+        return ProviderCallResult(text="Contexto cognitivo recibido.", provider="openai")
+    monkeypatch.setattr(svc, "detect_lang", lambda _: "es")
+    response = _memory_endpoint(monkeypatch, doc, 22000, provider)
+    assert calls == [True] and response["verified_fact_packet"]
+    doc["categories"]["training"]["assistant_identity"]["cognitive_memory_overlay"]["execution_authorized"] = True
+    with pytest.raises(NachGPTContractError, match="memory_context_invalid"):
+        validate_fact_packet(principal(), doc)

@@ -200,7 +200,7 @@ def role_ceiling(role: str) -> set[str]:
     return set(_ROLE_CEILINGS.get(_clean(role, 60).upper(), set()))
 
 
-_PRIVATE_CONTEXT_KEYS = frozenset({"author_workflow", "personality_context", "historical_incidents", "installed_source", "memory_context"})
+_PRIVATE_CONTEXT_KEYS = frozenset({"author_workflow", "personality_context", "historical_incidents", "installed_source", "memory_context", "cognitive_overlay", "cognitive_memory_overlay"})
 _PERSONALITY_TRAITS = {
     "01": "reference_first", "02": "anticipate_dependencies",
     "03": "verify_not_appearance", "04": "end_to_end",
@@ -252,6 +252,66 @@ _MEMORY_REFS = {
 }
 
 
+# Versioned metadata contract shared with NACHGPT's cognitive_memory_architecture.
+# Exact static vocabulary: no arbitrary strings or new permissions are accepted.
+_COGNITIVE_OVERLAY_BASE = {'schema': 'tlantepahtic-cognitive-memory-eight-v1',
+ 'roles': {'working': {'contract': 'durable_session_snapshot',
+                       'status': 'documented_not_verified',
+                       'stage_hooks': ['ingest', 'route']},
+           'semantic': {'contract': 'four_memory_semantic',
+                        'status': 'documented_not_verified',
+                        'stage_hooks': ['retrieve']},
+           'episodic': {'contract': 'four_memory_episodic',
+                        'status': 'documented_not_verified',
+                        'stage_hooks': ['retrieve', 'supervise', 'persist_candidate']},
+           'procedural': {'contract': 'four_memory_procedural',
+                          'status': 'documented_not_verified',
+                          'stage_hooks': ['authorize']},
+           'retrieval': {'contract': 'unified_search_delegate',
+                         'status': 'documented_not_verified',
+                         'stage_hooks': ['retrieve']},
+           'parametric': {'contract': 'checkpoint_registry_only',
+                          'status': 'documented_not_verified',
+                          'stage_hooks': ['persist_candidate']},
+           'prospective': {'contract': 'durable_intentions',
+                           'status': 'documented_not_verified',
+                           'stage_hooks': ['supervise', 'authorize']},
+           'operational': {'contract': 'four_memory_operational',
+                           'status': 'documented_not_verified',
+                           'stage_hooks': ['ingest', 'retrieve', 'supervise']}},
+ 'stages': [{'stage': 'ingest', 'roles': ['working', 'operational']},
+            {'stage': 'retrieve', 'roles': ['semantic', 'episodic', 'retrieval', 'operational']},
+            {'stage': 'route', 'roles': ['working']},
+            {'stage': 'supervise', 'roles': ['episodic', 'prospective', 'operational']},
+            {'stage': 'authorize', 'roles': ['procedural', 'prospective']},
+            {'stage': 'persist_candidate', 'roles': ['episodic', 'parametric']}],
+ 'four_contracts_preserved': ['episodic', 'semantic', 'procedural', 'operational'],
+ 'metadata_only': True,
+ 'runtime_memory_health_verified': False,
+ 'automatic_learning': False,
+ 'execution_authorized': False}
+
+
+def _validate_cognitive_overlay(value, layers=None):
+    import copy
+    import json
+
+    expected = copy.deepcopy(_COGNITIVE_OVERLAY_BASE)
+    present = False
+    for role in expected["four_contracts_preserved"]:
+        if layers and layers[role]["status"] == "packet_evidence_present":
+            expected["roles"][role]["status"] = "packet_evidence_present"
+            present = True
+    if present:
+        expected["roles"]["retrieval"]["status"] = "canonical_packet_evidence_available"
+    try:
+        same = json.dumps(value, sort_keys=True, allow_nan=False) == json.dumps(expected, sort_keys=True)
+    except (TypeError, ValueError):
+        same = False
+    if not same:
+        raise NachGPTContractError("memory_context_invalid")
+
+
 def _validate_memory_context(value, categories):
     """A label never grants access: every reference must exist in the fact packet."""
     def bad():
@@ -259,7 +319,7 @@ def _validate_memory_context(value, categories):
     required = {"schema", "scope", "read_only", "layers", "metadata_only",
                 "additional_reads", "private_training", "neural_inference",
                 "execution_authorized", "runtime_memory_health_verified"}
-    if not isinstance(value, dict) or set(value) - {"neural_metadata_attention"} != required:
+    if not isinstance(value, dict) or set(value) - {"neural_metadata_attention", "cognitive_overlay"} != required:
         bad()
     if (value.get("schema") != "tlantepahtic-four-memory-context-v1"
         or value.get("scope") != "authenticated_owner_home_lab"
@@ -288,6 +348,8 @@ def _validate_memory_context(value, categories):
                 item = item.get(field)
                 if not isinstance(item, (dict, list)) or not item:
                     bad()
+    if "cognitive_overlay" in value:
+        _validate_cognitive_overlay(value["cognitive_overlay"], layers)
     attention = value.get("neural_metadata_attention")
     if attention is not None:
         if not isinstance(attention, dict) or attention.get("execution_authorized") is not False:
@@ -347,6 +409,8 @@ def _validate_private_author_context(p: dict, categories: dict) -> None:
                         ("training", "author_workflow", "personality_context"),
                         ("training", "assistant_identity", "installed_source"),
                         ("training", "memory_context"),
+                        ("training", "memory_context", "cognitive_overlay"),
+                        ("training", "assistant_identity", "cognitive_memory_overlay"),
                     )
                     if not owner_allowed or path + (str(key),) not in expected:
                         raise NachGPTContractError("owner_private_context_denied")
@@ -354,6 +418,8 @@ def _validate_private_author_context(p: dict, categories: dict) -> None:
                         _validate_installed_source(child)
                     if k == "memory_context":
                         _validate_memory_context(child, categories)
+                    if k == "cognitive_memory_overlay":
+                        _validate_cognitive_overlay(child)
                 if isinstance(child, (dict, list)):
                     stack.append((child, path + (str(key),)))
         elif isinstance(value, list):
@@ -548,7 +614,8 @@ def tlantepahtic_author_voice_rules() -> str:
 
 def nachgpt_operational_system_rules() -> str:
     return (
-        "NACHGPT_OPERATIONAL_MODE. You are TLANTEPAHTIC, the assistant integrated into NACHGPT. "
+        "NACHGPT_OPERATIONAL_MODE. NACHGPT is the operational laboratory platform; TLANTEPAHTIC is its cognitive coordinator. "
+        "Speak from TLANTEPAHTIC coordinating verified NACHGPT facts — never as an unrelated generic chatbot named NochGPT. "
         "NACHGPT is a dental laboratory management platform: documented workflow areas are "
         "case intake and client portal, digital case files and backups, STL/DICOM viewers, "
         "CAD/CAM and milling queues, work orders, production, quality review, delivery and "
@@ -558,11 +625,16 @@ def nachgpt_operational_system_rules() -> str:
         "For authorized owner queries, training.assistant_identity.installed_source is "
         "server-observed installed Python-file metadata only. Use its exact counts when present; "
         "do not substitute a snapshot count or call file counts operational modules. "
+        "The owner-provided universe index and functional self-profile describe NACHGPT source structure, modules and dependencies, not runtime proof. "
+        "Refer to the supplied map instead of inventing functions, and distinguish NACHGPT coordinator from this delegated language layer. "
         "No installed file or static map proves a module is running, connected or healthy. "
         "For live state use only the matching verified fact categories, and say not verified otherwise. "
         "When training.memory_context is present, its four roles label evidence already present in the packet: "
         "semantic means approved knowledge results, procedural means authorized workflow, episodic means historical or observed records, "
         "operational means current authorized category evidence. Read the facts referenced by the role, not just its label. "
+        "The optional eight-role cognitive overlay describes the same brain, not eight independent stores. "
+        "Working, prospective and parametric roles are documented but not runtime verified; retrieval delegates to existing admitted evidence. "
+        "Neither the overlay nor the identity profile authorizes additional reads, execution or automatic training. "
         "Never invent a missing memory hit or claim a role is connected when its status is not_established. "
         "A historical code fix is not proof of an observed incident. "
         "Neural metadata attention is a shadow ranking over source metadata, not confidence, live health or evidence beyond the packet. "
