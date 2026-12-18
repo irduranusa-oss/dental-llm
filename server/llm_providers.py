@@ -432,11 +432,14 @@ def generate_with_failover(
     *,
     config: Optional[LLMConfig] = None,
     impls: Optional[dict[str, Callable[[str, str, LLMConfig], str]]] = None,
+    allow_clip: bool = True,
 ) -> ProviderCallResult:
     cfg = config or load_config()
     callers = impls or _DEFAULT_IMPLS
-    system_prompt = clip_input(system_prompt, cfg.max_input_chars)
-    user_prompt = clip_input(user_prompt, cfg.max_input_chars)
+    # Authenticated NACHGPT packets must fail closed instead of being clipped.
+    if allow_clip:
+        system_prompt = clip_input(system_prompt, cfg.max_input_chars)
+        user_prompt = clip_input(user_prompt, cfg.max_input_chars)
     providers = cfg.ordered_providers()
     last_reason = "none_configured" if not providers else "all_failed"
     reset_runtime_status()

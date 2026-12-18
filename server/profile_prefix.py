@@ -155,7 +155,7 @@ def _ensure_ignacio_creator(text: str, lang: str) -> str:
     )
     if has_nachgpt_creator and has_ai_creator:
         return body
-    extra = "\n".join(_creator_and_courses(lang)[:2])
+    extra = ("Ignacio Ramirez Duran es el creador del sistema de gestión de laboratorio NACHGPT y de esta misma inteligencia artificial (NochGPT / Dental-LLM / NACHGPT Dental AI)." if lang == "es" else "Ignacio Ramirez Duran is the creator of the NACHGPT dental laboratory management system and of this same artificial intelligence (NochGPT / Dental-LLM / NACHGPT Dental AI).")
     return f"{body}\n\n{extra}" if body else extra
 
 

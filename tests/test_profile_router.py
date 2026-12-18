@@ -244,7 +244,7 @@ class ContextAndPromptTests(unittest.TestCase):
 
         captured = {}
 
-        def fake_generate(system_prompt, user_prompt, config=None):
+        def fake_generate(system_prompt, user_prompt, config=None, allow_clip=True):
             captured["system_prompt"] = system_prompt
             captured["user_prompt"] = user_prompt
             return ProviderCallResult(text="El caso cuesta 125.00.", provider="gemini")

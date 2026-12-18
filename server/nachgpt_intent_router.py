@@ -25,6 +25,8 @@ INTENT_CLIENTS = "clients"
 INTENT_PLATFORM = "platform"
 
 _INTENT_RULES = (
+    ("memory_context", ("consulta tus memorias sobre", "consulta las memorias sobre", "segun tus memorias",
+      "consult your memories about", "according to your memories"), ("training",)),
     (INTENT_SENT_CASES_OVERVIEW, ("casos enviados", "casos que se enviaron", "casos despachados", "shipped cases", "cases shipped", "envios de esta semana"), ("sent_cases_overview",)),
     (INTENT_CASE_OVERVIEW, ("casos creados", "casos nuevos", "casos recibidos", "casos ingresados", "casos de esta semana", "cases created", "new cases this week"), ("case_overview",)),
     (INTENT_PROCESSOR, ("procesador", "processor", "gmail", "correo", "email intake", "ultima corrida", "última corrida"), ("processor", "intake")),
