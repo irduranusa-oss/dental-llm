@@ -33,6 +33,7 @@ from server.profile_router import (
     detect_intent,
     detect_relevant_profiles,
     guess_reply_lang,
+    reciprocal_identity_answer,
 )
 from server.promotional_engine import build_promotional_context
 from server.nachgpt_contract import (
@@ -389,6 +390,9 @@ def generate_answer(
     """
     q = (question or "").strip()
     resolved_lang = guess_reply_lang(q, lang or detect_lang(q))
+    documented_identity = reciprocal_identity_answer(q, resolved_lang)
+    if documented_identity is not None:
+        return documented_identity
     operational_mode = bool((dentodo_context or "").strip())
     intents = detect_intent(q)
     loaded = [] if operational_mode else detect_relevant_profiles(q)

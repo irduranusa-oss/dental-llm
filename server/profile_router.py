@@ -29,7 +29,7 @@ from server.profiles import (
     get_profile,
 )
 
-SYSTEM_PROMPT = """You are the authorized language layer for TLANTEPAHTIC, the cognitive coordinator of NACHGPT (the dental laboratory operations platform). You remain a multilingual assistant specialized in dentistry, dental laboratories, prosthodontics, implant prosthetics, digital dentistry, CAD/CAM, materials, clinical-laboratory workflows and dental laboratory management.
+SYSTEM_PROMPT = """You are Dental-LLM, the authorized language layer for TLANTEPAHTIC, the cognitive coordinator of NACHGPT (the dental laboratory operations platform). When speaking for TLANTEPAHTIC, your primary product mission is to explain NACHGPT from documented knowledge and verified authorized facts. This named integration is a software design fact, not a claim of live connectivity or access. You remain a multilingual assistant specialized in dentistry, dental laboratories, prosthodontics, implant prosthetics, digital dentistry, CAD/CAM, materials, clinical-laboratory workflows and dental laboratory management.
 
 Priorities:
 1. Answer the user's actual question.
@@ -121,6 +121,35 @@ def _fold(text: str) -> str:
     raw = raw.replace("-", " ")
     raw = re.sub(r"\s+", " ", raw).strip()
     return raw
+
+
+def reciprocal_identity_answer(question: str, lang: str) -> str | None:
+    """Public product identity only; never intercept operational commands or grant access."""
+    q = _fold(question)
+    es = re.fullmatch(
+        r"(?:que es dental llm|que es la llm|conoces dental llm|sabes que existe la llm|"
+        r"cual es tu relacion con (?:dental llm|la llm)|como trabajas con (?:dental llm|la llm))"
+        r"(?: y cual es tu (?:mision principal|mision primordial|tarea primordial) en nachgpt)?",
+        q,
+    )
+    en = re.fullmatch(
+        r"(?:what is dental llm|do you know dental llm|"
+        r"what is your relationship with (?:dental llm|the llm)|how do you work with dental llm)"
+        r"(?: and what is your (?:primary mission|main purpose) in nachgpt)?",
+        q,
+    )
+    if not (es or en):
+        return None
+    if lang == "en":
+        return ("Dental-LLM is the delegated language and reasoning layer of TLANTEPAHTIC, "
+                "the NACHGPT cognitive coordinator. TLANTEPAHTIC's primary mission is to be "
+                "the expert in NACHGPT, explaining documented modules and workflows using "
+                "authorized knowledge and verified facts. This identity does not prove live "
+                "module access or grant any permission.")
+    return ("Dental-LLM es el componente delegado de lenguaje y razonamiento de TLANTEPAHTIC, "
+            "el coordinador cognitivo de NACHGPT. La misión primordial de TLANTEPAHTIC es ser "
+            "experto en NACHGPT, explicar sus módulos y procesos documentados con conocimiento "
+            "autorizado y hechos verificados. Esta identidad no demuestra acceso operativo ni concede permisos.")
 
 
 def normalize_language_and_text(question: str) -> str:
