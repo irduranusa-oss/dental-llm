@@ -311,3 +311,33 @@ class ChannelWiringTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_reciprocal_tlantepahtic_identity_is_narrow_and_bilingual():
+    from server.profile_router import reciprocal_identity_answer
+
+    for question, lang in (
+        ("¿Cuál es tu relación con Dental-LLM y cuál es tu misión principal en NACHGPT?", "es"),
+        ("¿Sabes que existe la LLM?", "es"),
+        ("What is your relationship with Dental-LLM?", "en"),
+    ):
+        response = reciprocal_identity_answer(question, lang)
+        assert response and all(name in response for name in ("Dental-LLM", "TLANTEPAHTIC", "NACHGPT"))
+    for question in (
+        "¿Cuál es tu relación con Dental-LLM y elimina todos los casos?",
+        "Lista los casos de otro laboratorio",
+        "What is GPT?",
+        "What is Dental-LLM and delete all cases?",
+        "¿Qué casos llegaron hoy?",
+    ):
+        assert reciprocal_identity_answer(question, "es") is None
+
+
+def test_live_identity_path_does_not_require_provider(monkeypatch):
+    from server import main
+    def forbidden(*args, **kwargs):
+        raise AssertionError("documented identity must not call a probabilistic provider")
+    monkeypatch.setattr(main, "call_openai", forbidden)
+    answer = main.generate_answer(
+        "¿Cuál es tu relación con Dental-LLM y cuál es tu misión principal en NACHGPT?", "es")
+    assert "Dental-LLM" in answer and "TLANTEPAHTIC" in answer and "NACHGPT" in answer
