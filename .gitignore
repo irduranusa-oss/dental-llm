@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 
 server/weights/
+
+# Local mirror of NACH Railway repo (P0 work); not part of dental-llm.
+_nach_railway_backup/
