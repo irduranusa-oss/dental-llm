@@ -289,9 +289,12 @@ def test_identity_overlay_and_memory_reach_language_provider(monkeypatch):
     for role in mem["cognitive_overlay"]["four_contracts_preserved"]:
         mem["cognitive_overlay"]["roles"][role]["status"] = "packet_evidence_present"
     mem["cognitive_overlay"]["roles"]["retrieval"]["status"] = "canonical_packet_evidence_available"
+    mem["cognitive_overlay"]["human_memory_functions"] = _human_functions(mem["layers"])
     doc = packet(mem)
+    identity_overlay = copy.deepcopy(_OVERLAY_FIXTURE)
+    identity_overlay["human_memory_functions"] = _human_functions({})
     doc["categories"]["training"]["assistant_identity"] = {
-        "cognitive_memory_overlay": copy.deepcopy(_OVERLAY_FIXTURE)
+        "cognitive_memory_overlay": identity_overlay
     }
     calls = []
     def provider(system_prompt, user_prompt, config, allow_clip=True):
@@ -299,7 +302,7 @@ def test_identity_overlay_and_memory_reach_language_provider(monkeypatch):
         fact, _ = json.JSONDecoder().raw_decode(raw)
         training = fact["fact_packet"]["categories"]["training"]
         assert training["memory_context"] == mem
-        assert training["assistant_identity"]["cognitive_memory_overlay"] == _OVERLAY_FIXTURE
+        assert training["assistant_identity"]["cognitive_memory_overlay"] == identity_overlay
         assert "cognitive coordinator" in system_prompt
         calls.append(True)
         return ProviderCallResult(text="Contexto cognitivo recibido.", provider="openai")
@@ -309,3 +312,50 @@ def test_identity_overlay_and_memory_reach_language_provider(monkeypatch):
     doc["categories"]["training"]["assistant_identity"]["cognitive_memory_overlay"]["execution_authorized"] = True
     with pytest.raises(NachGPTContractError, match="memory_context_invalid"):
         validate_fact_packet(principal(), doc)
+
+
+def _human_functions(layers):
+    roles = {
+        "sensory": [], "short_term": [], "working": [],
+        "long_term": ["semantic", "episodic", "procedural", "operational"],
+        "episodic": ["episodic"], "procedural": ["procedural"],
+        "priming": [], "prospective": [], "autobiographical": [], "spatial": [],
+    }
+    return {"schema": "tlantepahtic-human-memory-functions-v1",
+            "roles": {k: {"canonical_roles": v, "status": "packet_evidence_present"
+                       if any(layers.get(r, {}).get("status") == "packet_evidence_present" for r in v)
+                       else "bound_not_runtime_verified"} for k, v in roles.items()},
+            "execution_authorized": False, "automatic_learning": False}
+
+
+def test_ten_memory_functions_backward_compatible_and_fail_closed():
+    mem = memory(**FULL)
+    overlay = copy.deepcopy(_OVERLAY_FIXTURE)
+    for role in overlay["four_contracts_preserved"]:
+        overlay["roles"][role]["status"] = "packet_evidence_present"
+    overlay["roles"]["retrieval"]["status"] = "canonical_packet_evidence_available"
+    mem["cognitive_overlay"] = overlay
+    assert validate_fact_packet(principal(), packet(mem))["verified"] is True
+    overlay["human_memory_functions"] = _human_functions(mem["layers"])
+    assert validate_fact_packet(principal(), packet(mem))["verified"] is True
+    for change in (
+        lambda h: h.update(execution_authorized=True),
+        lambda h: h.update(automatic_learning=True),
+        lambda h: h["roles"]["sensory"].update(status="packet_evidence_present"),
+        lambda h: h["roles"]["working"].update(raw_text="private"),
+        lambda h: h["roles"]["priming"].update(canonical_roles=["operational"]),
+        lambda h: h["roles"].pop("spatial"),
+    ):
+        bad = copy.deepcopy(mem)
+        change(bad["cognitive_overlay"]["human_memory_functions"])
+        with pytest.raises(NachGPTContractError, match="memory_context_invalid"):
+            validate_fact_packet(principal(), packet(bad))
+    doc = packet(mem)
+    doc["categories"]["inventory"]["human_memory_functions"] = overlay["human_memory_functions"]
+    with pytest.raises(NachGPTContractError, match="owner_private_context_denied"):
+        validate_fact_packet(principal(), doc)
+    doc = packet(mem)
+    identity = copy.deepcopy(_OVERLAY_FIXTURE)
+    identity["human_memory_functions"] = _human_functions({})
+    doc["categories"]["training"]["assistant_identity"] = {"cognitive_memory_overlay": identity}
+    assert validate_fact_packet(principal(), doc)["verified"] is True
