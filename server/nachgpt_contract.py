@@ -200,7 +200,7 @@ def role_ceiling(role: str) -> set[str]:
     return set(_ROLE_CEILINGS.get(_clean(role, 60).upper(), set()))
 
 
-_PRIVATE_CONTEXT_KEYS = frozenset({"author_workflow", "personality_context", "historical_incidents", "installed_source", "memory_context", "cognitive_overlay", "cognitive_memory_overlay"})
+_PRIVATE_CONTEXT_KEYS = frozenset({"author_workflow", "personality_context", "historical_incidents", "installed_source", "memory_context", "cognitive_overlay", "cognitive_memory_overlay", "human_memory_functions"})
 _PERSONALITY_TRAITS = {
     "01": "reference_first", "02": "anticipate_dependencies",
     "03": "verify_not_appearance", "04": "end_to_end",
@@ -304,6 +304,26 @@ def _validate_cognitive_overlay(value, layers=None):
             present = True
     if present:
         expected["roles"]["retrieval"]["status"] = "canonical_packet_evidence_available"
+    # Optional additive contract: older senders remain valid. New metadata is
+    # strictly derived from admitted evidence, never an independent authority.
+    if isinstance(value, dict) and "human_memory_functions" in value:
+        bindings = {
+            "sensory": [], "short_term": [], "working": [],
+            "long_term": ["semantic", "episodic", "procedural", "operational"],
+            "episodic": ["episodic"], "procedural": ["procedural"],
+            "priming": [], "prospective": [], "autobiographical": [], "spatial": [],
+        }
+        expected["human_memory_functions"] = {
+            "schema": "tlantepahtic-human-memory-functions-v1",
+            "roles": {
+                name: {"status": "packet_evidence_present" if any(
+                    layers and layers[role]["status"] == "packet_evidence_present"
+                    for role in binding
+                ) else "bound_not_runtime_verified", "canonical_roles": binding}
+                for name, binding in bindings.items()
+            },
+            "execution_authorized": False, "automatic_learning": False,
+        }
     try:
         same = json.dumps(value, sort_keys=True, allow_nan=False) == json.dumps(expected, sort_keys=True)
     except (TypeError, ValueError):
@@ -411,6 +431,8 @@ def _validate_private_author_context(p: dict, categories: dict) -> None:
                         ("training", "memory_context"),
                         ("training", "memory_context", "cognitive_overlay"),
                         ("training", "assistant_identity", "cognitive_memory_overlay"),
+                        ("training", "memory_context", "cognitive_overlay", "human_memory_functions"),
+                        ("training", "assistant_identity", "cognitive_memory_overlay", "human_memory_functions"),
                     )
                     if not owner_allowed or path + (str(key),) not in expected:
                         raise NachGPTContractError("owner_private_context_denied")
@@ -634,6 +656,12 @@ def nachgpt_operational_system_rules() -> str:
         "operational means current authorized category evidence. Read the facts referenced by the role, not just its label. "
         "The optional eight-role cognitive overlay describes the same brain, not eight independent stores. "
         "Working, prospective and parametric roles are documented but not runtime verified; retrieval delegates to existing admitted evidence. "
+        "The optional ten human-inspired functions are metadata, not ten new stores. "
+        "Sensory, short-term, working, priming, prospective, autobiographical and spatial bindings "
+        "are not runtime-verified; long-term, episodic and procedural labels may reference only admitted evidence. "
+        "Distinguish current observations, prior events, procedures and intentions; never infer emotions or locations, "
+        "claim a future task ran, or treat historical failure as proof of current failure. "
+        "Do not repeat unchanged failed approaches; do not skip mandatory verification. "
         "Neither the overlay nor the identity profile authorizes additional reads, execution or automatic training. "
         "Never invent a missing memory hit or claim a role is connected when its status is not_established. "
         "A historical code fix is not proof of an observed incident. "
