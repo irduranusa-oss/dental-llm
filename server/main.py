@@ -652,9 +652,11 @@ async def nachgpt_luna_turn_endpoint(body: NachGPTLunaTurnIn, request: Request):
 
     if not luna_native_tools_enabled():
         raise HTTPException(status_code=503, detail="luna_native_tools_disabled")
-    role = str((body.principal or {}).get("role") or "")
+    principal = body.principal if isinstance(body.principal, dict) else {}
+    role = str(principal.get("role") or "")
+    laboratory_id = str(principal.get("laboratory_id") or "")
     tools = openai_tools_for_registry_catalog(role=role, catalog=body.tool_catalog or [])
-    transcript = [{"role": "system", "content": eval_system_prompt()}]
+    transcript = [{"role": "system", "content": eval_system_prompt(role, laboratory_id)}]
     for item in body.messages or []:
         if isinstance(item, dict) and item.get("role"):
             transcript.append(item)

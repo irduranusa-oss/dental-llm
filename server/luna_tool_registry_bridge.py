@@ -1,7 +1,11 @@
 """Map NACHGPT tlantepahtic_tool_registry names to Luna native tool specs."""
 from __future__ import annotations
 
-from server.luna_native_tools import openai_tools_for_role
+from server.luna_native_tools import (
+    OPERATIONAL_NATIVE_TOOL_NAMES,
+    openai_tools_by_names,
+    openai_tools_for_role,
+)
 
 _REGISTRY_TO_LUNA: dict[str, str] = {
     "read_milling_machines": "read_lab_machines",
@@ -35,13 +39,21 @@ def luna_names_from_registry_catalog(catalog: list[dict]) -> frozenset[str]:
 
 def openai_tools_for_registry_catalog(*, role: str, catalog: list[dict]) -> list[dict]:
     """Intersect Luna OpenAI tool specs with the server-supplied registry catalog."""
+    operational = {
+        str(row.get("name") or "").strip()
+        for row in catalog or []
+        if isinstance(row, dict) and str(row.get("name") or "").strip() in OPERATIONAL_NATIVE_TOOL_NAMES
+    }
     allowed = luna_names_from_registry_catalog(catalog)
-    if not allowed:
+    if operational and not allowed:
+        return openai_tools_by_names(role, operational | {"decline_unauthorized_request"})
+    if not allowed and not operational:
         return openai_tools_for_role(role)
     out = []
     for spec in openai_tools_for_role(role):
         fn = spec.get("function") if isinstance(spec.get("function"), dict) else {}
-        if str(fn.get("name") or "") in allowed or str(fn.get("name") or "") == "decline_unauthorized_request":
+        name = str(fn.get("name") or "")
+        if name in allowed or name in operational or name == "decline_unauthorized_request":
             out.append(spec)
     return out
 
