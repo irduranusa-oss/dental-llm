@@ -160,12 +160,136 @@ _TOOL_SPECS: tuple[dict[str, Any], ...] = (
     },
 )
 
+_OPERATIONAL_READ_ROLES = {ROLE_CEO, ROLE_LAB_ADMIN, ROLE_SUPER_ADMIN}
+
+OPERATIONAL_NATIVE_TOOL_NAMES: frozenset[str] = frozenset(
+    {
+        "resolve_entity",
+        "query_metric",
+        "search_records",
+        "get_report_content",
+        "audit_cross_source",
+        "inspect_case_storage",
+    }
+)
+
+_TOOL_SPECS = _TOOL_SPECS + (
+    {
+        "name": "resolve_entity",
+        "description": "Resolve display name to canonical employee/client/lab id (server injects tenant).",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "nombre": {"type": "string"},
+                "tipo": {"type": "string", "enum": ["employee", "client", "clinic", "laboratory"]},
+            },
+            "required": ["nombre", "tipo"],
+            "additionalProperties": False,
+        },
+        "roles": _OPERATIONAL_READ_ROLES,
+    },
+    {
+        "name": "query_metric",
+        "description": "Query a catalog metric (Postgres/services, read-only).",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "metrica": {"type": "string"},
+                "entity_id": {"type": "string"},
+                "desde": {"type": "string"},
+                "hasta": {"type": "string"},
+                "agrupar_por": {"type": "string"},
+            },
+            "required": ["metrica"],
+            "additionalProperties": False,
+        },
+        "roles": _OPERATIONAL_READ_ROLES,
+    },
+    {
+        "name": "search_records",
+        "description": "Search cases, shipments, portal visits, milling errors.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "tipo": {
+                    "type": "string",
+                    "enum": ["cases", "shipments", "portal_visits", "milling_errors"],
+                },
+                "filtros": {"type": "object"},
+            },
+            "required": ["tipo"],
+            "additionalProperties": False,
+        },
+        "roles": _OPERATIONAL_READ_ROLES,
+    },
+    {
+        "name": "get_report_content",
+        "description": "CEO report body text, not SMTP send log.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "tipo": {"type": "string"},
+                "periodo": {"type": "string"},
+            },
+            "required": ["tipo"],
+            "additionalProperties": False,
+        },
+        "roles": _OPERATIONAL_READ_ROLES,
+    },
+    {
+        "name": "audit_cross_source",
+        "description": "Cross-source read-only audit (Postgres/R2/processor/work orders).",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "audit_type": {"type": "string"},
+                "clinic_hint": {"type": "string"},
+                "year": {"type": "integer"},
+            },
+            "required": ["audit_type"],
+            "additionalProperties": False,
+        },
+        "roles": _OPERATIONAL_READ_ROLES,
+    },
+    {
+        "name": "inspect_case_storage",
+        "description": "Bounded R2 manifest for one case.",
+        "parameters": {
+            "type": "object",
+            "properties": {"case_name": {"type": "string"}},
+            "required": ["case_name"],
+            "additionalProperties": False,
+        },
+        "roles": _OPERATIONAL_READ_ROLES,
+    },
+)
+
 
 def luna_native_tools_enabled() -> bool:
     raw = os.getenv(_LUNA_TOOLS_ENV)
     if raw is None:
         return False
     return str(raw).strip().lower() in {"1", "true", "yes", "on", "enabled"}
+
+
+def openai_tools_by_names(role: str, names: frozenset[str] | set[str]) -> list[dict]:
+    role = str(role or "").strip().upper()
+    wanted = {str(n) for n in names}
+    out: list[dict] = []
+    for spec in _TOOL_SPECS:
+        if spec["name"] not in wanted or role not in spec["roles"]:
+            continue
+        out.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": spec["name"],
+                    "description": spec["description"],
+                    "parameters": spec["parameters"],
+                },
+            }
+        )
+    return out
 
 
 def openai_tools_for_role(role: str) -> list[dict]:
@@ -241,6 +365,8 @@ def authorize_tool_arguments(
     allowed = tool_names_for_role(role)
     if tool_name not in allowed:
         return False, "rbac_tool_denied"
+    if tool_name in OPERATIONAL_NATIVE_TOOL_NAMES:
+        return True, "authorized"
     lab_arg = str(args.get("laboratory_id") or "").strip()
     if lab_arg and role != ROLE_SUPER_ADMIN and lab_arg != home:
         return False, "tenant_mismatch"
