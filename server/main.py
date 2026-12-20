@@ -568,6 +568,7 @@ class NachGPTChatIn(BaseModel):
     idioma: Optional[str] = None
     principal: dict
     fact_packet: dict
+    tool_catalog: Optional[list] = None
 
 # -------------------------------------------------------
 # ENDPOINTS PRINCIPALES

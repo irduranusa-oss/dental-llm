@@ -291,15 +291,136 @@ def _extract_gemini_text(payload: dict) -> str:
     return text
 
 
-def _extract_openai_compat_text(payload: dict, provider: str) -> str:
+def _extract_openai_compat_message(payload: dict, provider: str) -> dict:
     choices = (payload or {}).get("choices") or []
     if not choices:
         raise FailoverError(provider, "empty", retryable=True)
     message = (choices[0] or {}).get("message") or {}
+    if not isinstance(message, dict):
+        raise FailoverError(provider, "empty", retryable=True)
+    return message
+
+
+def _extract_openai_compat_text(payload: dict, provider: str) -> str:
+    message = _extract_openai_compat_message(payload, provider)
     text = (message.get("content") or "").strip()
+    tool_calls = message.get("tool_calls") or []
+    if not text and tool_calls:
+        # Production chat path must not depend on tools; eval callers use call_openai_luna_tools_turn.
+        raise FailoverError(provider, "empty", retryable=True)
     if not text:
         raise FailoverError(provider, "empty", retryable=True)
     return text
+
+
+def build_openai_chat_body(
+    *,
+    model: str,
+    messages: list[dict],
+    config: LLMConfig,
+    tools: Optional[list[dict]] = None,
+    reasoning_effort: Optional[str] = None,
+) -> dict:
+    body: dict = {"model": model, "messages": messages}
+    if model == "gpt-6-luna":
+        body["max_completion_tokens"] = config.max_output_tokens
+        effort = str(reasoning_effort or "none").strip().lower() or "none"
+        body["reasoning_effort"] = effort
+    else:
+        body["temperature"] = config.temperature
+        body["max_tokens"] = config.max_output_tokens
+    if tools:
+        body["tools"] = tools
+        body["tool_choice"] = "auto"
+    return body
+
+
+def post_openai_chat_completion(body: dict, config: LLMConfig) -> dict:
+    key = config.key_for(PROVIDER_OPENAI)
+    if not key:
+        raise ConfigError(PROVIDER_OPENAI)
+    headers = {
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+    }
+    try:
+        resp = _HTTP.post(OPENAI_URL, headers=headers, json=body, timeout=config.timeout_seconds)
+    except Exception as exc:
+        raise classify_exception(PROVIDER_OPENAI, exc) from exc
+    if not resp.ok:
+        raise classify_http_error(PROVIDER_OPENAI, resp.status_code, resp.text[:400])
+    try:
+        return resp.json() if resp.content else {}
+    except Exception as exc:
+        raise classify_exception(PROVIDER_OPENAI, exc) from exc
+
+
+def call_openai_luna_tools_turn(
+    messages: list[dict],
+    *,
+    tools: list[dict],
+    config: Optional[LLMConfig] = None,
+    reasoning_effort: str = "none",
+) -> dict:
+    """Native tools completion for GPT-6 Luna. Requires NACHGPT_LUNA_NATIVE_TOOLS_ENABLED=1."""
+    from server.luna_native_tools import luna_native_tools_enabled
+
+    if not luna_native_tools_enabled():
+        raise ConfigError(PROVIDER_OPENAI, "luna_native_tools_disabled")
+    cfg = config or load_config()
+    model = cfg.model_for(PROVIDER_OPENAI)
+    if model != "gpt-6-luna":
+        raise UserRequestError(PROVIDER_OPENAI, "luna_model_required")
+    body = build_openai_chat_body(
+        model=model,
+        messages=messages,
+        config=cfg,
+        tools=tools,
+        reasoning_effort=reasoning_effort,
+    )
+    payload = post_openai_chat_completion(body, cfg)
+    message = _extract_openai_compat_message(payload, PROVIDER_OPENAI)
+    return {"message": message, "raw": payload}
+
+
+def call_openai_luna_agent_loop(
+    messages: list[dict],
+    *,
+    tools: list[dict],
+    config: Optional[LLMConfig] = None,
+    reasoning_effort: str = "none",
+    max_iterations: int | None = None,
+) -> dict:
+    """Native tool loop for Luna — at most three tool rounds per user turn."""
+    from server.luna_tool_registry_bridge import MAX_TOOL_ITERATIONS
+
+    limit = max_iterations if isinstance(max_iterations, int) else MAX_TOOL_ITERATIONS
+    limit = max(1, min(limit, MAX_TOOL_ITERATIONS))
+    transcript = list(messages)
+    last_message: dict = {}
+    for iteration in range(limit):
+        turn = call_openai_luna_tools_turn(
+            transcript,
+            tools=tools,
+            config=config,
+            reasoning_effort=reasoning_effort,
+        )
+        last_message = turn.get("message") if isinstance(turn.get("message"), dict) else {}
+        tool_calls = last_message.get("tool_calls") or []
+        if not tool_calls:
+            break
+        transcript.append(last_message)
+        for call in tool_calls:
+            if not isinstance(call, dict):
+                continue
+            transcript.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": str(call.get("id") or ""),
+                    "content": "{\"simulated\":true,\"executed\":false}",
+                }
+            )
+    return {"message": last_message, "iterations": min(limit, iteration + 1)}
 
 
 def _call_gemini(system_prompt: str, user_prompt: str, config: LLMConfig) -> str:
@@ -362,36 +483,20 @@ def _call_openrouter(system_prompt: str, user_prompt: str, config: LLMConfig) ->
 
 
 def _call_openai_chat(system_prompt: str, user_prompt: str, config: LLMConfig) -> str:
-    key = config.key_for(PROVIDER_OPENAI)
-    if not key:
+    if not config.key_for(PROVIDER_OPENAI):
         raise ConfigError(PROVIDER_OPENAI)
-    headers = {
-        "Authorization": f"Bearer {key}",
-        "Content-Type": "application/json",
-    }
-    body = {
-        "model": config.model_for(PROVIDER_OPENAI),
-        "messages": [
+    model = config.model_for(PROVIDER_OPENAI)
+    body = build_openai_chat_body(
+        model=model,
+        messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-    }
-    # GPT-6 Luna uses the modern completion budget. Disable reasoning for
-    # low-latency conversational replies; keep legacy requests unchanged.
-    if body["model"] == "gpt-6-luna":
-        body["max_completion_tokens"] = config.max_output_tokens
-        body["reasoning_effort"] = "none"
-    else:
-        body["temperature"] = config.temperature
-        body["max_tokens"] = config.max_output_tokens
+        config=config,
+    )
     try:
-        resp = _HTTP.post(OPENAI_URL, headers=headers, json=body, timeout=config.timeout_seconds)
-    except Exception as exc:
-        raise classify_exception(PROVIDER_OPENAI, exc) from exc
-    if not resp.ok:
-        raise classify_http_error(PROVIDER_OPENAI, resp.status_code, resp.text[:400])
-    try:
-        return _extract_openai_compat_text(resp.json() or {}, PROVIDER_OPENAI)
+        payload = post_openai_chat_completion(body, config)
+        return _extract_openai_compat_text(payload, PROVIDER_OPENAI)
     except ProviderError:
         raise
     except Exception as exc:
