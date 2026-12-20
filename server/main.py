@@ -570,6 +570,12 @@ class NachGPTChatIn(BaseModel):
     fact_packet: dict
     tool_catalog: Optional[list] = None
 
+
+class NachGPTLunaTurnIn(BaseModel):
+    messages: list
+    principal: dict
+    tool_catalog: Optional[list] = None
+
 # -------------------------------------------------------
 # ENDPOINTS PRINCIPALES
 # -------------------------------------------------------
@@ -636,6 +642,30 @@ async def chat_endpoint(body: ChatIn):
     
     # 4️⃣ Devolvemos la respuesta
     return {"respuesta": answer_text}
+
+@app.post("/nachgpt/luna_turn")
+async def nachgpt_luna_turn_endpoint(body: NachGPTLunaTurnIn, request: Request):
+    _require_system_gateway(request)
+    from server.luna_native_tools import eval_system_prompt, luna_native_tools_enabled
+    from server.luna_tool_registry_bridge import openai_tools_for_registry_catalog
+    from server.llm_providers import call_openai_luna_tools_turn
+
+    if not luna_native_tools_enabled():
+        raise HTTPException(status_code=503, detail="luna_native_tools_disabled")
+    role = str((body.principal or {}).get("role") or "")
+    tools = openai_tools_for_registry_catalog(role=role, catalog=body.tool_catalog or [])
+    transcript = [{"role": "system", "content": eval_system_prompt()}]
+    for item in body.messages or []:
+        if isinstance(item, dict) and item.get("role"):
+            transcript.append(item)
+    turn = await run_in_threadpool(
+        call_openai_luna_tools_turn,
+        transcript,
+        tools=tools,
+    )
+    message = turn.get("message") if isinstance(turn, dict) else {}
+    return {"message": message, "mode": "NACHGPT_LUNA_TURN"}
+
 
 @app.post("/nachgpt/chat")
 async def nachgpt_chat_endpoint(body: NachGPTChatIn, request: Request):
