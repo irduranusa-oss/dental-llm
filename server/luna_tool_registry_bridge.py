@@ -72,7 +72,7 @@ _COGNITIVE_SKILL_TOOL = {
         "name": "run_cognitive_skill",
         "description": (
             "Use a bounded read-only calculator, geometry, simulated palette vision, task planner, "
-            "or ML method selector when useful. Supply explicit non-clinical data; never fabricate "
+            "signal analysis, CNN convolution, TLS evidence interpretation or ML method selection when useful. Supply explicit non-clinical data; never fabricate "
             "missing inputs. No case reads, files, machine control, clinical diagnosis, or model training. "
             "Results are idealized calculations or experimental capabilities, not real-world verification."
         ),
@@ -82,13 +82,17 @@ _COGNITIVE_SKILL_TOOL = {
                 "skill": {"type": "string", "enum": [
                     "projectile", "path_clearance", "triangle_mesh", "shapes",
                     "detect", "track", "task_plan", "ml_selection", "workflow",
+                    "trigonometry", "fourier", "convolution2d", "tls_security",
                 ]},
                 "arguments_json": {"type": "string", "description": (
                     "JSON object; projectile: speed_m_s,angle_deg,height_m,gravity_m_s2; "
                     "path_clearance: points,obstacles,tool_radius; triangle_mesh: vertices,faces; "
                     "shapes: shape,size; detect: palette frame,min_pixels; "
                     "track: palette frames,min_pixels,max_distance; task_plan: tasks with id,depends_on; "
-                    "ml_selection: objective; workflow: tasks with id,depends_on,skill,arguments. "
+                    "ml_selection: objective (vision_detection selects CNN candidate); workflow: tasks with id,depends_on,skill,arguments. "
+                    "trigonometry: angle_deg,axis,vector; fourier: samples,sample_rate_hz; "
+                    "convolution2d: image,kernel,padding; tls_security: tls_version,key_exchange,scope,evidence_kind. "
+                    "TLS interprets declared evidence only; no network/configuration change. "
                     "No patient identifiers, credentials, URLs, data sources or files."
                 )},
             },
