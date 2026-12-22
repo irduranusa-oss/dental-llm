@@ -72,7 +72,7 @@ _COGNITIVE_SKILL_TOOL = {
         "name": "run_cognitive_skill",
         "description": (
             "Use a bounded read-only calculator, geometry, simulated palette vision, task planner, "
-            "signal analysis, CNN convolution, TLS evidence interpretation or ML method selection when useful. Supply explicit non-clinical data; never fabricate "
+            "signal analysis, scientific concept recognition, CNN geometry, quantum uncertainty, Markov planning, nonlinear SVM scoring, local surface maps, ideal rigid-body dynamics, prime spirals, TLS evidence interpretation or ML method selection when useful. Supply explicit non-clinical data; never fabricate "
             "missing inputs. No case reads, files, machine control, clinical diagnosis, or model training. "
             "Results are idealized calculations or experimental capabilities, not real-world verification."
         ),
@@ -83,6 +83,9 @@ _COGNITIVE_SKILL_TOOL = {
                     "projectile", "path_clearance", "triangle_mesh", "shapes",
                     "detect", "track", "task_plan", "ml_selection", "workflow",
                     "trigonometry", "fourier", "convolution2d", "tls_security",
+                    "science_concept", "quantum_uncertainty", "cnn_feature_maps",
+                    "cnn_receptive_field", "markov_decision", "kernel_svm",
+                    "surface_map", "rigid_body", "prime_spiral",
                 ]},
                 "arguments_json": {"type": "string", "description": (
                     "JSON object; projectile: speed_m_s,angle_deg,height_m,gravity_m_s2; "
@@ -93,6 +96,14 @@ _COGNITIVE_SKILL_TOOL = {
                     "trigonometry: angle_deg,axis,vector; fourier: samples,sample_rate_hz; "
                     "convolution2d: image,kernel,padding; tls_security: tls_version,key_exchange,scope,evidence_kind. "
                     "TLS interprets declared evidence only; no network/configuration change. "
+                    "science_concept: label (caption/name, not image pixels); quantum_uncertainty: delta_x_nm,delta_p_hbar_per_nm; "
+                    "cnn_feature_maps: image,filters (array of kernel,bias),padding,stride,dilation; "
+                    "cnn_receptive_field: input_size,layers (array of kernel,stride,dilation,padding); "
+                    "markov_decision: states (array of actions per state; each action array of [next_state,probability,reward], empty state terminal),gamma,horizon; "
+                    "kernel_svm: support_vectors,dual_coefficients,bias,gamma,points; "
+                    "surface_map: major_radius,minor_radius,sphere_radius,u_rad,v_rad,tangent_uv; "
+                    "rigid_body: moments,omega_rad_s,duration_s; prime_spiral: max_integer. "
+                    "No actual machine motion, simulated action execution or fabricated model coefficients. "
                     "No patient identifiers, credentials, URLs, data sources or files."
                 )},
             },
