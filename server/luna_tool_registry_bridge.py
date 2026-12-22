@@ -37,7 +37,7 @@ def luna_names_from_registry_catalog(catalog: list[dict]) -> frozenset[str]:
     return frozenset(names)
 
 
-def openai_tools_for_registry_catalog(*, role: str, catalog: list[dict]) -> list[dict]:
+def _existing_openai_tools_for_registry_catalog(*, role: str, catalog: list[dict]) -> list[dict]:
     """Intersect Luna OpenAI tool specs with the server-supplied registry catalog."""
     operational = {
         str(row.get("name") or "").strip()
@@ -62,3 +62,59 @@ def registry_catalog_valid(catalog: list[dict]) -> bool:
     return isinstance(catalog, list) and all(
         isinstance(row, dict) and str(row.get("name") or "").strip() for row in catalog
     )
+# This tool is intentionally absent from the global role catalog and fallback
+# paths. NACHGPT must explicitly offer it after checking its authenticated
+# owner session/training scope and default-off feature flag. This gateway
+# advertises only; NACHGPT rechecks authorization before computation.
+_COGNITIVE_SKILL_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "run_cognitive_skill",
+        "description": (
+            "Use a bounded read-only calculator, geometry, simulated palette vision, task planner, "
+            "or ML method selector when useful. Supply explicit non-clinical data; never fabricate "
+            "missing inputs. No case reads, files, machine control, clinical diagnosis, or model training. "
+            "Results are idealized calculations or experimental capabilities, not real-world verification."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "skill": {"type": "string", "enum": [
+                    "projectile", "path_clearance", "triangle_mesh", "shapes",
+                    "detect", "track", "task_plan", "ml_selection", "workflow",
+                ]},
+                "arguments_json": {"type": "string", "description": (
+                    "JSON object; projectile: speed_m_s,angle_deg,height_m,gravity_m_s2; "
+                    "path_clearance: points,obstacles,tool_radius; triangle_mesh: vertices,faces; "
+                    "shapes: shape,size; detect: palette frame,min_pixels; "
+                    "track: palette frames,min_pixels,max_distance; task_plan: tasks with id,depends_on; "
+                    "ml_selection: objective; workflow: tasks with id,depends_on,skill,arguments. "
+                    "No patient identifiers, credentials, URLs, data sources or files."
+                )},
+            },
+            "required": ["skill", "arguments_json"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+def openai_tools_for_registry_catalog(*, role: str, catalog: list[dict]) -> list[dict]:
+    """Existing role/catalog behavior plus a single explicitly gated pure tool."""
+    from copy import deepcopy
+    has_skill_row = any(
+        isinstance(row, dict) and row.get("name") == "run_cognitive_skill"
+        and row.get("contract") == "bounded_cognitive_skill_v1"
+        and row.get("read_only") is True and row.get("capability") == "training"
+        for row in catalog or []
+    )
+    # If the new tool is the only catalog entry, do not trigger the legacy
+    # empty/unrecognized-catalog fallback to unrelated operational tools.
+    remaining = [row for row in catalog or [] if not (isinstance(row, dict) and row.get("name") == "run_cognitive_skill")]
+    if has_skill_row and not remaining:
+        tools = openai_tools_by_names(role, {"decline_unauthorized_request"})
+    else:
+        tools = _existing_openai_tools_for_registry_catalog(role=role, catalog=remaining)
+    if has_skill_row and str(role or "").strip().upper() == "SUPER_ADMIN":
+        tools.append(deepcopy(_COGNITIVE_SKILL_TOOL))
+    return tools
