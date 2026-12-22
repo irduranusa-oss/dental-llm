@@ -29,11 +29,15 @@ class CognitiveBridgeTest(unittest.TestCase):
                   if s["function"]["name"]=="run_cognitive_skill")
         self.assertEqual(set(spec["parameters"]["properties"]),{"skill","arguments_json"})
         self.assertFalse(spec["parameters"]["additionalProperties"])
-        self.assertEqual(len(spec["parameters"]["properties"]["skill"]["enum"]),13)
+        expected = {"projectile","path_clearance","triangle_mesh","shapes","detect","track",
+                    "task_plan","ml_selection","workflow","trigonometry","fourier","convolution2d","tls_security",
+                    "science_concept","quantum_uncertainty","cnn_feature_maps","cnn_receptive_field",
+                    "markov_decision","kernel_svm","surface_map","rigid_body","prime_spiral"}
+        self.assertEqual(set(spec["parameters"]["properties"]["skill"]["enum"]),expected)
         spec["parameters"]["properties"]["skill"]["enum"].clear()
         another=next(s["function"] for s in openai_tools_for_registry_catalog(role="SUPER_ADMIN",catalog=[ROW])
                   if s["function"]["name"]=="run_cognitive_skill")
-        self.assertEqual(len(another["parameters"]["properties"]["skill"]["enum"]),13)
+        self.assertEqual(set(another["parameters"]["properties"]["skill"]["enum"]),expected)
 
 if __name__=="__main__":
     unittest.main()
