@@ -341,3 +341,13 @@ def test_live_identity_path_does_not_require_provider(monkeypatch):
     answer = main.generate_answer(
         "¿Cuál es tu relación con Dental-LLM y cuál es tu misión principal en NACHGPT?", "es")
     assert "Dental-LLM" in answer and "TLANTEPAHTIC" in answer and "NACHGPT" in answer
+
+
+def test_spanish_son_is_not_a_child():
+    for question in (
+        "que es NACHGPT, cuáles son sus módulos, en qué me puede ayudar",
+        "¿Cuáles son los materiales?", "¿Cuáles son los módulos de Ignacio?", "¿Quiénes son Ignacio y Rajan?",
+    ):
+        assert "IGNACIO_MARTINEZ" not in detect_relevant_profiles(question), question
+    for question in ("¿Quién es el hijo de Ignacio?", "Who is Ignacio's son?", "Is his son Ignacio a technician?", "Who is the son of Ignacio Ramirez Duran?"):
+        assert "IGNACIO_MARTINEZ" in detect_relevant_profiles(question), question

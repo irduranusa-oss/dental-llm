@@ -9,6 +9,7 @@ import re
 import unicodedata
 
 from server.profile_router import (
+    _ENGLISH_SON,
     detect_relevant_profiles,
     highlight_scope,
     is_ignacio_highlight_question,
@@ -395,7 +396,7 @@ def _is_ambiguous_name_question(question: str) -> bool:
     folded = normalize_language_and_text(question)
     if not re.search(r"\bignacio\b", folded) or not re.search(r"\bramirez\b", folded):
         return False
-    return not bool(re.search(r"\b(duran|martinez|padre|father|hijo|son|bison)\b", folded))
+    return not bool(re.search(r"\b(duran|martinez|padre|father|hijo|bison)\b|\b" + _ENGLISH_SON, folded))
 
 
 def build_mandatory_profile_prefix(question: str, lang: str | None = None) -> str:
