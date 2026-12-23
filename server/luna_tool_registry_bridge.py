@@ -72,7 +72,7 @@ _COGNITIVE_SKILL_TOOL = {
         "name": "run_cognitive_skill",
         "description": (
             "Use a bounded read-only calculator, geometry, simulated palette vision, task planner, "
-            "signal analysis, scientific concept recognition, CNN geometry, quantum uncertainty, Markov planning, nonlinear SVM scoring, local surface maps, ideal rigid-body dynamics, prime spirals, TLS evidence interpretation or ML method selection when useful. Supply explicit non-clinical data; never fabricate "
+            "signal analysis, scientific concept recognition, CNN geometry, quantum uncertainty, Markov planning, nonlinear SVM scoring, local surface maps, ideal rigid-body dynamics, prime spirals, vacuum electrostatics, TLS evidence interpretation or ML method selection when useful. Supply explicit non-clinical data; never fabricate "
             "missing inputs. No case reads, files, machine control, clinical diagnosis, or model training. "
             "Results are idealized calculations or experimental capabilities, not real-world verification."
         ),
@@ -85,7 +85,7 @@ _COGNITIVE_SKILL_TOOL = {
                     "trigonometry", "fourier", "convolution2d", "tls_security",
                     "science_concept", "quantum_uncertainty", "cnn_feature_maps",
                     "cnn_receptive_field", "markov_decision", "kernel_svm",
-                    "surface_map", "rigid_body", "prime_spiral",
+                    "surface_map", "rigid_body", "prime_spiral", "electrostatics",
                     "cluster_analysis", "cluster_quality", "statistical_plan", "statistical_test",
                     "tensor_operations", "llm_lifecycle", "riemann_zeta", "agent_architecture",
                     "knowledge_strategy", "evidence_fusion", "knowledge_graph", "engineering_reference", "risk_math",
@@ -106,6 +106,7 @@ _COGNITIVE_SKILL_TOOL = {
                     "kernel_svm: support_vectors,dual_coefficients,bias,gamma,points; "
                     "surface_map: major_radius,minor_radius,sphere_radius,u_rad,v_rad,tangent_uv; "
                     "rigid_body: moments,omega_rad_s,duration_s; prime_spiral: max_integer. "
+                    "electrostatics: operation coulomb_force with q1_uC,q2_uC,distance_m; point_field,spherical_flux,point_potential with q_uC,radius_m; cylindrical_flux with lambda_uC_per_m,radius_m,length_m (ideal infinite line). No electrical equipment diagnosis. "
                     "cluster_analysis: method (kmeans,ward,gmm),points,k; dbscan: method,points,eps,min_samples (GMM diagonal only). "
                     "cluster_quality: metric silhouette,points,labels,noise (exclude/reject); or metric elbow,k_values,inertias. "
                     "statistical_plan: goal compare_continuous,groups,design,normality,variance; or compare_categorical,table,design; association,types,relationship,design; predict,outcome,design,predictors. "
