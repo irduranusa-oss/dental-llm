@@ -29,6 +29,10 @@ class CognitiveBridgeTest(unittest.TestCase):
                   if s["function"]["name"]=="run_cognitive_skill")
         self.assertEqual(set(spec["parameters"]["properties"]),{"skill","arguments_json"})
         self.assertFalse(spec["parameters"]["additionalProperties"])
+        instruction=spec["parameters"]["properties"]["arguments_json"]["description"]
+        self.assertIn("numeric_arguments",instruction)
+        self.assertIn("ask for clarification",instruction)
+        self.assertIn("not image pixels",instruction)
         expected = {"projectile","path_clearance","triangle_mesh","shapes","detect","track",
                     "task_plan","ml_selection","workflow","trigonometry","fourier","convolution2d","tls_security",
                     "science_concept","quantum_uncertainty","cnn_feature_maps","cnn_receptive_field",

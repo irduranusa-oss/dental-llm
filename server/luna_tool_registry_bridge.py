@@ -96,7 +96,7 @@ _COGNITIVE_SKILL_TOOL = {
                     "trigonometry: angle_deg,axis,vector; fourier: samples,sample_rate_hz; "
                     "convolution2d: image,kernel,padding; tls_security: tls_version,key_exchange,scope,evidence_kind. "
                     "TLS interprets declared evidence only; no network/configuration change. "
-                    "science_concept: label (caption/name, not image pixels); quantum_uncertainty: delta_x_nm,delta_p_hbar_per_nm; "
+                    "science_concept: label (caption/name, not image pixels), optional numeric_arguments (object with all explicit fields for the uniquely recognized scientific skill); ask for clarification if unknown or missing inputs; quantum_uncertainty: delta_x_nm,delta_p_hbar_per_nm; "
                     "cnn_feature_maps: image,filters (array of kernel,bias),padding,stride,dilation; "
                     "cnn_receptive_field: input_size,layers (array of kernel,stride,dilation,padding); "
                     "markov_decision: states (array of actions per state; each action array of [next_state,probability,reward], empty state terminal),gamma,horizon; "
