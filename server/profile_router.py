@@ -813,10 +813,15 @@ def _match_carlos(folded: str) -> list[str]:
     return reasons
 
 
+# "son" is also Spanish for "are" ("cuáles son sus módulos"): only the English
+# word for a child counts, and it always follows one of these.
+_ENGLISH_SON = r"(?:\w+'s|his|her|your|their|the|a|whose|ignacio s|duran s|ramirez s|and) son\b(?! (?:los|las|sus|tus|mis|el|la|de|del|buenos|buenas)\b)"
+
+
 def _is_ambiguous_ignacio_ramirez(folded: str) -> bool:
     if not re.search(r"\bignacio\b", folded) or not re.search(r"\bramirez\b", folded):
         return False
-    if re.search(r"\b(duran|martinez|padre|father|hijo|son|bison)\b", folded):
+    if re.search(r"\b(duran|martinez|padre|father|hijo|bison)\b|\b" + _ENGLISH_SON, folded):
         return False
     return True
 
@@ -826,7 +831,7 @@ def _wants_ignacio_father(folded: str) -> bool:
 
 
 def _wants_ignacio_son(folded: str) -> bool:
-    return bool(re.search(r"\b(martinez|hijo|son|junior|bison)\b", folded))
+    return bool(re.search(r"\b(martinez|hijo|junior|bison)\b|\b" + _ENGLISH_SON, folded))
 
 
 def _match_ignacio_martinez(folded: str) -> list[str]:
