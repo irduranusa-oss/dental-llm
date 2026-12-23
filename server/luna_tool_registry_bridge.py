@@ -86,6 +86,9 @@ _COGNITIVE_SKILL_TOOL = {
                     "science_concept", "quantum_uncertainty", "cnn_feature_maps",
                     "cnn_receptive_field", "markov_decision", "kernel_svm",
                     "surface_map", "rigid_body", "prime_spiral",
+                    "cluster_analysis", "cluster_quality", "statistical_plan", "statistical_test",
+                    "tensor_operations", "llm_lifecycle", "riemann_zeta", "agent_architecture",
+                    "knowledge_strategy", "evidence_fusion", "knowledge_graph", "engineering_reference", "risk_math",
                 ]},
                 "arguments_json": {"type": "string", "description": (
                     "JSON object; projectile: speed_m_s,angle_deg,height_m,gravity_m_s2; "
@@ -103,6 +106,15 @@ _COGNITIVE_SKILL_TOOL = {
                     "kernel_svm: support_vectors,dual_coefficients,bias,gamma,points; "
                     "surface_map: major_radius,minor_radius,sphere_radius,u_rad,v_rad,tangent_uv; "
                     "rigid_body: moments,omega_rad_s,duration_s; prime_spiral: max_integer. "
+                    "cluster_analysis: method (kmeans,ward,gmm),points,k; dbscan: method,points,eps,min_samples (GMM diagonal only). "
+                    "cluster_quality: metric silhouette,points,labels,noise (exclude/reject); or metric elbow,k_values,inertias. "
+                    "statistical_plan: goal compare_continuous,groups,design,normality,variance; or compare_categorical,table,design; association,types,relationship,design; predict,outcome,design,predictors. "
+                    "statistical_test: method fisher_exact,table; or pearson,spearman,kendall_tau_b with x,y. Other tests offline; ask for assumptions. "
+                    "tensor_operations: shape,data,operation,parameter (describe,index,reshape,transpose,sum_axis,contract with other shape,data,axes). "
+                    "llm_lifecycle: goal (learn_general_patterns,adapt_pretrained_model,answer_with_fixed_weights,retrieve_approved_documents,unknown). "
+                    "riemann_zeta: real,imag,terms; not proof or live proof-status verification. agent_architecture: goal (answer,investigate,plan,monitor,unknown); no actual health evidence. "
+                    "knowledge_strategy: freshness (changing,stable,unknown),corpus_tokens,context_budget,relationships,approved_snapshot,same_scope,same_revision (last four yes/no strings). evidence_fusion: rankings,allowed_ids,limit. "
+                    "knowledge_graph: edges (source,target,relation,evidence_id),allowed_ids,start,goal,relations. engineering_reference: category. risk_math: abstract formulas only, explicit inputs. "
                     "No actual machine motion, simulated action execution or fabricated model coefficients. "
                     "No patient identifiers, credentials, URLs, data sources or files."
                 )},

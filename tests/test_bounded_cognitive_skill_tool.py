@@ -36,7 +36,9 @@ class CognitiveBridgeTest(unittest.TestCase):
         expected = {"projectile","path_clearance","triangle_mesh","shapes","detect","track",
                     "task_plan","ml_selection","workflow","trigonometry","fourier","convolution2d","tls_security",
                     "science_concept","quantum_uncertainty","cnn_feature_maps","cnn_receptive_field",
-                    "markov_decision","kernel_svm","surface_map","rigid_body","prime_spiral"}
+                    "markov_decision","kernel_svm","surface_map","rigid_body","prime_spiral",
+                    "cluster_analysis","cluster_quality","statistical_plan","statistical_test",
+                    "tensor_operations","llm_lifecycle","riemann_zeta","agent_architecture","knowledge_strategy","evidence_fusion","knowledge_graph","engineering_reference","risk_math"}
         self.assertEqual(set(spec["parameters"]["properties"]["skill"]["enum"]),expected)
         spec["parameters"]["properties"]["skill"]["enum"].clear()
         another=next(s["function"] for s in openai_tools_for_registry_catalog(role="SUPER_ADMIN",catalog=[ROW])
