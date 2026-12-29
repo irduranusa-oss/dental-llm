@@ -32,6 +32,8 @@ def is_gateway(headers) -> bool:
 
 def caller(request) -> str:
     """The address that Railway saw, never the list that the caller can write."""
+    if request is None:
+        return "unknown"
     return (request.headers.get("X-Real-IP") or "").strip()[:64] or (request.client.host if request.client else "unknown")
 
 

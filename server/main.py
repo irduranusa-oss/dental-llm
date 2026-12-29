@@ -627,12 +627,12 @@ def system_neural_engine(request: Request):
     return payload
 
 @app.post("/chat")
-def chat_endpoint(body: ChatIn, request: Request):
+async def chat_endpoint(body: ChatIn, request: Request = None):
     """Chat del widget público y del servidor de NACHGPT. Solo el servidor manda contexto y no tiene límite."""
     q = (body.pregunta or "").strip()
     if not q:
         raise HTTPException(status_code=400, detail="Falta 'pregunta'")
-    trusted = public_limit.is_gateway(request.headers)
+    trusted = request is not None and public_limit.is_gateway(request.headers)
     if not trusted:
         if len(q) > PUBLIC_QUESTION_CHARS:
             raise HTTPException(status_code=413, detail="public_question_too_long")
@@ -641,7 +641,8 @@ def chat_endpoint(body: ChatIn, request: Request):
             raise HTTPException(status_code=429, detail="public_limit_reached", headers={"Retry-After": str(wait)})
     
     lang = body.idioma or detect_lang(q)
-    answer_text = generate_answer(
+    answer_text = await run_in_threadpool(  # the model takes seconds: the others do not wait for it
+        generate_answer,
         q,
         lang,
         dentodo_context=(body.dentodo_context or "").strip() if trusted else "",
