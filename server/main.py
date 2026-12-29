@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 # --- IMPORTS ---
 import os
@@ -24,6 +25,7 @@ from server.llm_providers import (
     load_config,
     public_llm_status,
 )
+from server import public_limit
 from server.profile_prefix import (
     build_mandatory_profile_prefix,
     compose_profile_first_answer,
@@ -556,6 +558,9 @@ def _append_history(q: str, a: str, lang: Optional[str]):
 # -------------------------------------------------------
 # MODELOS PYDANTIC
 # -------------------------------------------------------
+PUBLIC_QUESTION_CHARS = 2000
+
+
 class ChatIn(BaseModel):
     pregunta: str
     idioma: Optional[str] = None
@@ -622,23 +627,31 @@ def system_neural_engine(request: Request):
     return payload
 
 @app.post("/chat")
-async def chat_endpoint(body: ChatIn):
-    """Endpoint para chat desde el frontend (Wix)"""
+def chat_endpoint(body: ChatIn, request: Request):
+    """Chat del widget público y del servidor de NACHGPT. Solo el servidor manda contexto y no tiene límite."""
     q = (body.pregunta or "").strip()
     if not q:
         raise HTTPException(status_code=400, detail="Falta 'pregunta'")
+    trusted = public_limit.is_gateway(request.headers)
+    if not trusted:
+        if len(q) > PUBLIC_QUESTION_CHARS:
+            raise HTTPException(status_code=413, detail="public_question_too_long")
+        wait = public_limit.allow(public_limit.caller(request))
+        if wait:
+            raise HTTPException(status_code=429, detail="public_limit_reached", headers={"Retry-After": str(wait)})
     
     lang = body.idioma or detect_lang(q)
     answer_text = generate_answer(
         q,
         lang,
-        dentodo_context=(body.dentodo_context or "").strip(),
-        attachment_context=(body.attachment_context or "").strip(),
+        dentodo_context=(body.dentodo_context or "").strip() if trusted else "",
+        attachment_context=(body.attachment_context or "").strip() if trusted else "",
     )
     # Upstream provider failures must not be mislabeled as successful chat replies.
     if answer_text.strip() in _ERROR_MSGS.values() or not answer_text.strip():
         raise HTTPException(status_code=503, detail="llm_provider_unavailable")
-    _append_history(q, answer_text, lang)
+    if not trusted:  # what the server asks can carry facts of a laboratory
+        _append_history(q, answer_text, lang)
     
     # 4️⃣ Devolvemos la respuesta
     return {"respuesta": answer_text}
@@ -747,7 +760,7 @@ async def verify_webhook(request: Request):
     token = request.query_params.get("hub.verify_token", "")
     challenge = request.query_params.get("hub.challenge", "")
     
-    print(f"WEBHOOK VERIFY => mode={mode}, token={token}, challenge={challenge}")
+    print(f"WEBHOOK VERIFY => mode={mode[:20]!r}, token_ok={token == META_VERIFY_TOKEN}")
     
     if mode == "subscribe" and token == META_VERIFY_TOKEN and challenge:
         return PlainTextResponse(content=challenge, status_code=200)
@@ -757,12 +770,18 @@ async def verify_webhook(request: Request):
 @app.post("/webhook")
 async def webhook_handler(request: Request):
     """Maneja los mensajes entrantes de WhatsApp"""
+    raw = await request.body()
+    app_secret = (os.getenv("META_APP_SECRET") or "").strip()
+    if app_secret:  # Meta firma cada aviso; con la clave de la aplicación puesta, uno sin firma no entra
+        signed = "sha256=" + hmac.new(app_secret.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signed.encode(), (request.headers.get("X-Hub-Signature-256") or "").encode("utf-8")):
+            return JSONResponse({"received": False, "error": "invalid_signature"}, status_code=403)
     try:
-        data = await request.json()
+        data = json.loads(raw)
     except Exception:
         return JSONResponse({"received": False, "error": "invalid_json"})
-    
-    print("📩 Payload:", json.dumps(data)[:1200], "...")
+    if not isinstance(data, dict):
+        return JSONResponse({"received": False, "error": "invalid_json"})
     
     try:
         entry = (data.get("entry") or [{}])[0]
@@ -776,6 +795,9 @@ async def webhook_handler(request: Request):
         msg = msgs[0]
         from_number = msg.get("from")
         mtype = msg.get("type")
+        if public_limit.allow(f"whatsapp:{str(from_number)[:32]}"):
+            print("Webhook: límite público alcanzado")
+            return {"status": "limited"}
         
         if mtype == "text":
             return _handle_text_message(msg, from_number)
@@ -804,7 +826,7 @@ def _handle_text_message(msg: dict, from_number: Optional[str]) -> dict:
     if from_number:
         wa_send_text(from_number, answer)
     send_ticket_to_sheet(from_number, user_text, answer, etiqueta="NochGPT")
-    print(f"🗣️ Texto -> lang={lang} from={from_number}")
+    print(f"🗣️ Texto -> lang={lang}")
     return {"status": "ok_text"}
 
 def _handle_audio_message(msg: dict, from_number: Optional[str]) -> dict:
@@ -832,7 +854,7 @@ def _handle_audio_message(msg: dict, from_number: Optional[str]) -> dict:
         wa_send_text(from_number, f"🗣️ *Transcripción*:\n{transcript}\n\n💬 *Respuesta*:\n{answer}")
         send_ticket_to_sheet(from_number, transcript, answer, etiqueta="NochGPT")
         
-        print(f"🎧 Audio -> lang={lang} from={from_number}")
+        print(f"🎧 Audio -> lang={lang}")
         return {"status": "ok_audio"}
         
     except Exception as e:
